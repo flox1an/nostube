@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.98] - 2026-12-01
+
+### Fixed
+
+- Tag pages hide videos by preset NSFW and blocked authors when the NSFW setting is "Hide"; results added by the search service skipped that filter.
+- Videos tagged `#nsfw`, `#porn`, `#xxx` or `#hentai` count as NSFW even without a content-warning tag: they are hidden, or blurred and gated behind a warning, per the NSFW setting.
+
 ## [0.2.97] - 2026-11-27
 
 ### Changed

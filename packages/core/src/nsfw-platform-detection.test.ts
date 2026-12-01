@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { getExplicitContentWarning, hasNsfwPlatformAttributes } from './nsfw-platform-detection'
+import {
+  getExplicitContentWarning,
+  hasNsfwHashtag,
+  hasNsfwPlatformAttributes,
+} from './nsfw-platform-detection'
 
 describe('NSFW platform detection', () => {
   it('detects the supplied xHamster import attributes', () => {
@@ -38,6 +42,12 @@ describe('NSFW platform detection', () => {
   it('does not match unrelated attributes or source prefixes', () => {
     expect(hasNsfwPlatformAttributes([['d', 'youtube-video']])).toBe(false)
     expect(hasNsfwPlatformAttributes([['source', 'xhamster-mirror']])).toBe(false)
+  })
+
+  it('flags adult hashtags but not words that merely contain them', () => {
+    expect(hasNsfwPlatformAttributes([['t', ' NSFW ']])).toBe(true)
+    expect(hasNsfwHashtag(['storytime', 'Porn'])).toBe(true)
+    expect(hasNsfwHashtag(['ainsfw', 'pornography-awareness'])).toBe(false)
   })
 
   it('preserves explicit warnings and ignores whitespace-only warnings', () => {

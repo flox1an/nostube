@@ -3,6 +3,7 @@ import type { VideoEvent, VideoVariant } from '@nostube/core/video-event'
 import { getTypeForKind } from '@nostube/core/video-types'
 import { isAllowedEventMediaUrl } from '@nostube/core/media-url-policy'
 import { getInstanceConfig } from '@nostube/core/instance-config'
+import { hasNsfwHashtag } from '@nostube/core/nsfw-platform-detection'
 
 export const SEARCH_SERVICE_URL = 'https://search.nostu.be'
 
@@ -78,7 +79,9 @@ export function mapExternalHitToVideoEvent(hit: ExternalSearchHit): VideoEvent {
     textTracks: (hit.textTracks ?? [])
       .filter(t => t.lang && isAllowedEventMediaUrl(t.url))
       .map(t => ({ url: t.url, lang: t.lang! })),
-    contentWarning: hit.contentWarning ?? undefined,
+    contentWarning:
+      hit.contentWarning ??
+      (Array.isArray(hit.tags) && hasNsfwHashtag(hit.tags) ? 'NSFW' : undefined),
     origins: [],
     videoVariants,
     thumbnailVariants,

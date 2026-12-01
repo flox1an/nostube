@@ -1,5 +1,11 @@
 const NSFW_IDENTIFIER_PREFIXES: readonly string[] = ['xhamster', 'porntubeai', 'pmvhaven']
 const NSFW_CLIENTS: readonly string[] = ['porntubeai', 'pmvhaven']
+// Hashtags that mark a video as adult content even without a NIP-36 content-warning tag.
+const NSFW_HASHTAGS: readonly string[] = ['nsfw', 'porn', 'xxx', 'hentai']
+
+export function hasNsfwHashtag(hashtags: readonly string[]): boolean {
+  return hashtags.some(tag => NSFW_HASHTAGS.includes(tag.trim().toLowerCase()))
+}
 
 export function hasNsfwPlatformAttributes(tags: string[][]): boolean {
   return tags.some(([name, value]) => {
@@ -17,6 +23,10 @@ export function hasNsfwPlatformAttributes(tags: string[][]): boolean {
 
     if (name === 'client') {
       return NSFW_CLIENTS.includes(normalizedValue)
+    }
+
+    if (name === 't') {
+      return NSFW_HASHTAGS.includes(normalizedValue)
     }
 
     return false

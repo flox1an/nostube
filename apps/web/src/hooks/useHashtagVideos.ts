@@ -18,6 +18,7 @@ import type { Filter } from 'nostr-tools/filter'
 import type { RelayReqEventMessage } from 'applesauce-relay'
 import { of, type Subscription } from 'rxjs'
 import { fetchTagResults, SEARCH_SERVICE_URL } from '@/lib/search-client'
+import { filterSearchVideosForSafety } from './useSearchVideos'
 
 interface UseHashtagVideosOptions {
   tag: string | undefined
@@ -364,12 +365,25 @@ export function useHashtagVideos({
       }
     })
 
-    // Deduplicate by identifier (same video posted as both addressable and regular events)
-    const deduplicated = deduplicateByIdentifier(Array.from(videoMap.values()))
+    // Deduplicate by identifier (same video posted as both addressable and regular events).
+    // Search-service hits bypass processEvent, so preset NSFW and blocked authors are filtered here.
+    const deduplicated = filterSearchVideosForSafety(
+      deduplicateByIdentifier(Array.from(videoMap.values())),
+      config.nsfwFilter,
+      presetContent.nsfwPubkeys,
+      blockedPubkeys
+    )
 
     // Sort by publish date descending (newest first), fallback to created_at
     return deduplicated.sort((a, b) => getPublishDate(b) - getPublishDate(a))
-  }, [nativeVideos, labeledVideos, externalVideos])
+  }, [
+    nativeVideos,
+    labeledVideos,
+    externalVideos,
+    config.nsfwFilter,
+    presetContent.nsfwPubkeys,
+    blockedPubkeys,
+  ])
 
   // Cleanup loadMore subscription on unmount
   useEffect(() => {

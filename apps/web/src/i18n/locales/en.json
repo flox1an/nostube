@@ -980,7 +980,15 @@
     "shorts": {
       "noShorts": "No shorts found.",
       "loadingMore": "Loading more shorts...",
-      "noMore": "No more shorts to load."
+      "noMore": "No more shorts to load.",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "tapForSound": "Tap for sound",
+      "previous": "Previous short",
+      "next": "Next short",
+      "downvote": "Downvote",
+      "showReactions": "Show reactions",
+      "notInterested": "Not interested"
     },
     "history": {
       "title": "Watch History",

@@ -930,7 +930,15 @@
     "shorts": {
       "noShorts": "Aucun short trouvé.",
       "loadingMore": "Chargement de plus de shorts...",
-      "noMore": "Plus de shorts à charger."
+      "noMore": "Plus de shorts à charger.",
+      "mute": "Couper le son",
+      "unmute": "Activer le son",
+      "tapForSound": "Touchez pour le son",
+      "previous": "Short précédent",
+      "next": "Short suivant",
+      "downvote": "Je n’aime pas",
+      "showReactions": "Voir les réactions",
+      "notInterested": "Pas intéressé"
     },
     "history": {
       "title": "Historique de visionnage",

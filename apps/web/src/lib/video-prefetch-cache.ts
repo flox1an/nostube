@@ -60,6 +60,8 @@ const MAX_ENTRIES = 6
 /** Don't cache a single file larger than this — shorts are small; a giant file is
  *  almost certainly not a short and isn't worth the memory. */
 const MAX_FILE_BYTES = 96 * 1024 * 1024
+/** Per-file cap on cellular or 3g: a typical short fits, a long clip is streamed on demand. */
+const MAX_CONSTRAINED_FILE_BYTES = 24 * 1024 * 1024
 
 // --- Types ----------------------------------------------------------------
 
@@ -152,9 +154,10 @@ export function requestPrefetch(target: PrefetchTarget): void {
     return
   }
 
-  // Respect metered / very slow connections.
-  if (shouldSkipForConnection()) {
-    debugLog('skip (metered/slow connection)')
+  // Respect metered / slow connections: nothing on save-data or 2g, only the next short on
+  // cellular or 3g.
+  if (shouldSkipForConnection(target.priority)) {
+    debugLog('skip (metered/slow connection)', target.priority)
     return
   }
 
@@ -243,8 +246,9 @@ async function download(url: string): Promise<Blob | undefined> {
   }
 
   const contentType = response.headers.get('content-type') || 'video/mp4'
+  const cap = maxFileBytes()
   const declaredLength = Number(response.headers.get('content-length') || '')
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_FILE_BYTES) {
+  if (Number.isFinite(declaredLength) && declaredLength > cap) {
     debugLog('skip (too large)', declaredLength, url)
     return undefined
   }
@@ -252,7 +256,7 @@ async function download(url: string): Promise<Blob | undefined> {
   // No readable stream (older browsers): fall back to buffering the whole body.
   if (!response.body) {
     const blob = await response.blob()
-    return blob.size <= MAX_FILE_BYTES ? blob : undefined
+    return blob.size <= cap ? blob : undefined
   }
 
   const reader = response.body.getReader()
@@ -263,7 +267,7 @@ async function download(url: string): Promise<Blob | undefined> {
     if (done) break
     if (value) {
       received += value.byteLength
-      if (received > MAX_FILE_BYTES) {
+      if (received > cap) {
         await reader.cancel()
         debugLog('abort (exceeded size cap mid-stream)', url)
         return undefined
@@ -323,13 +327,29 @@ function evictIfNeeded(): void {
 interface NetworkInformationLike {
   saveData?: boolean
   effectiveType?: string
+  type?: string
 }
 
-function shouldSkipForConnection(): boolean {
-  if (typeof navigator === 'undefined') return false
-  const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection
+function getConnection(): NetworkInformationLike | undefined {
+  if (typeof navigator === 'undefined') return undefined
+  return (navigator as Navigator & { connection?: NetworkInformationLike }).connection
+}
+
+/** Cellular or 3g: the user likely pays for data or has little of it. */
+function isConstrainedConnection(): boolean {
+  const connection = getConnection()
+  return connection?.type === 'cellular' || connection?.effectiveType === '3g'
+}
+
+function shouldSkipForConnection(priority: number): boolean {
+  const connection = getConnection()
   if (!connection) return false
   if (connection.saveData) return true
   const type = connection.effectiveType
-  return type === 'slow-2g' || type === '2g'
+  if (type === 'slow-2g' || type === '2g') return true
+  return priority > 1 && isConstrainedConnection()
+}
+
+function maxFileBytes(): number {
+  return isConstrainedConnection() ? MAX_CONSTRAINED_FILE_BYTES : MAX_FILE_BYTES
 }

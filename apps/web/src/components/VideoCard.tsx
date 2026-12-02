@@ -162,11 +162,13 @@ export const VideoCard = React.memo(function VideoCard({
 
   const handleThumbnailLoad = cascade.onLoad
 
-  // Handle shorts click - populate store with video list
+  // Handle shorts click - populate store with video list. Decks from the Home or Shorts feed
+  // continue with older feed shorts; other lists (creator, hashtag, search) end with themselves.
   const handleShortsClick = () => {
     if (video.type === 'shorts' && allVideos && videoIndex !== undefined) {
-      // Populate the store with the shorts list and starting index
-      setVideos(allVideos, videoIndex)
+      const fromFeed = ['/', '/shorts'].includes(window.location.pathname)
+      const until = Math.min(...allVideos.map(getPublishDate))
+      setVideos(allVideos, videoIndex, fromFeed ? { until } : null)
     }
   }
 

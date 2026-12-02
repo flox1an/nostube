@@ -2,102 +2,51 @@ import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import type { VideoEvent } from '@nostube/core/video-event'
 
-interface ShortsFeedState {
-  // Current list of videos in the feed
+/**
+ * How the shorts player continues once the deck runs low: `null` ends with the deck (a
+ * creator's, hashtag's or search's shorts), `{}` continues with the whole shorts feed (opened by
+ * link), `{ until }` continues with feed shorts published before that time (opened from the
+ * Home or Shorts grid).
+ */
+type ShortsDeckExtend = { until?: number } | null
+
+interface ShortsFeedStore {
   videos: VideoEvent[]
-  // Current video index
   currentIndex: number
-  // Loading state
-  isLoading: boolean
-}
-
-interface ShortsFeedActions {
-  // Set the entire video list and optionally the starting index
-  setVideos: (videos: VideoEvent[], startIndex?: number) => void
-  // Set only the current index
+  extend: ShortsDeckExtend
+  /** Replace the deck; it ends with these videos unless `extend` says otherwise. */
+  setVideos: (videos: VideoEvent[], startIndex?: number, extend?: ShortsDeckExtend) => void
   setCurrentIndex: (index: number) => void
-  // Navigate to next/previous video
-  nextVideo: () => void
-  previousVideo: () => void
-  // Add more videos to the list (for infinite scroll/pagination)
+  /** Add videos to the end of the deck, skipping ones already in it. */
   appendVideos: (videos: VideoEvent[]) => void
-  // Set loading state
-  setLoading: (isLoading: boolean) => void
-  // Clear the feed
-  clearFeed: () => void
-  // Get current video
-  getCurrentVideo: () => VideoEvent | null
-}
-
-type ShortsFeedStore = ShortsFeedState & ShortsFeedActions
-
-const initialState: ShortsFeedState = {
-  videos: [],
-  currentIndex: 0,
-  isLoading: false,
 }
 
 export const useShortsFeedStore = create<ShortsFeedStore>()(
-  immer((set, get) => ({
-    ...initialState,
+  immer(set => ({
+    videos: [],
+    currentIndex: 0,
+    extend: null,
 
-    setVideos: (videos, startIndex = 0) => {
+    setVideos: (videos, startIndex = 0, extend = null) => {
       set(state => {
         state.videos = videos
         state.currentIndex = Math.max(0, Math.min(startIndex, videos.length - 1))
-        state.isLoading = false
+        state.extend = extend
       })
     },
 
-    setCurrentIndex: (index: number) => {
+    setCurrentIndex: index => {
       set(state => {
         const maxIndex = Math.max(0, state.videos.length - 1)
         state.currentIndex = Math.max(0, Math.min(index, maxIndex))
       })
     },
 
-    nextVideo: () => {
+    appendVideos: newVideos => {
       set(state => {
-        if (state.currentIndex < state.videos.length - 1) {
-          state.currentIndex += 1
-        }
-      })
-    },
-
-    previousVideo: () => {
-      set(state => {
-        if (state.currentIndex > 0) {
-          state.currentIndex -= 1
-        }
-      })
-    },
-
-    appendVideos: (newVideos: VideoEvent[]) => {
-      set(state => {
-        // Deduplicate by ID
         const existingIds = new Set(state.videos.map(v => v.id))
-        const uniqueNewVideos = newVideos.filter(v => !existingIds.has(v.id))
-        state.videos.push(...uniqueNewVideos)
+        state.videos.push(...newVideos.filter(v => !existingIds.has(v.id)))
       })
-    },
-
-    setLoading: (isLoading: boolean) => {
-      set(state => {
-        state.isLoading = isLoading
-      })
-    },
-
-    clearFeed: () => {
-      set(state => {
-        state.videos = []
-        state.currentIndex = 0
-        state.isLoading = false
-      })
-    },
-
-    getCurrentVideo: () => {
-      const state = get()
-      return state.videos[state.currentIndex] || null
     },
   }))
 )

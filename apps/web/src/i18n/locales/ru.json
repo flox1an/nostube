@@ -930,7 +930,15 @@
     "shorts": {
       "noShorts": "Shorts не найдены.",
       "loadingMore": "Загрузка дополнительных shorts...",
-      "noMore": "Больше нет shorts для загрузки."
+      "noMore": "Больше нет shorts для загрузки.",
+      "mute": "Выключить звук",
+      "unmute": "Включить звук",
+      "tapForSound": "Нажмите для звука",
+      "previous": "Предыдущий шортс",
+      "next": "Следующий шортс",
+      "downvote": "Не нравится",
+      "showReactions": "Показать реакции",
+      "notInterested": "Не интересно"
     },
     "history": {
       "title": "История просмотров",

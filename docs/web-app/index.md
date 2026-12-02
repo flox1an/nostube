@@ -169,6 +169,14 @@ Selected sources are in the page URL, survive reload, and remain selected when n
 
 **Settings → Network → Relays** controls device-local default reading/publishing. Account NIP-65 relays are merged into this configuration when loaded; editing this screen does not publish a new NIP-65 event. Adding a relay here is an explicit read-and-write action. The per-row **Browse** action only changes the feed. Instance relay restrictions and browser secure-connection rules continue to apply.
 
+### Shorts player
+
+**Shorts** opens as a grid of the newest shorts; a tap opens the full-screen player. Swipe (or wheel, arrow keys, the ▲/▼ buttons on desktop) moves between shorts. Tap pauses; if the browser blocked sound, the first tap turns sound on instead (the **Tap for sound** button shows this). Double tap upvotes, holding plays at 2×, and the bar at the bottom seeks. ←/→ jump 5 seconds, **M** toggles sound.
+
+Opened from Home or the Shorts grid, or by link, the player continues with older shorts from your read relays once you near the end, with the same trust and content filters as the grid. Opened from a channel, hashtag or search, it ends with that list.
+
+The side rail holds the creator (the **+** follows), upvote, comments, zap and share. Downvote, the reaction list, **Not interested** (mutes the creator) and **Report** are in the **…** menu. The next short, the one after it and the previous one are downloaded ahead; on mobile data or 3G only the next one, up to 24 MB; with data saver or on 2G none.
+
 ### Interaction loading
 
 Nearby Shorts slides preload comments and reactions together. Concurrent reads for the same relay and event reference share a request; completed reads, including empty results, are reused for 30 seconds. Failed reads can be retried immediately. A new relay or reference is still queried, and both event-ID and address references remain supported.

@@ -956,7 +956,15 @@
     "shorts": {
       "noShorts": "Keine Shorts gefunden.",
       "loadingMore": "Lädt mehr Shorts...",
-      "noMore": "Keine weiteren Shorts zum Laden."
+      "noMore": "Keine weiteren Shorts zum Laden.",
+      "mute": "Ton aus",
+      "unmute": "Ton an",
+      "tapForSound": "Tippen für Ton",
+      "previous": "Vorheriger Short",
+      "next": "Nächster Short",
+      "downvote": "Daumen runter",
+      "showReactions": "Reaktionen anzeigen",
+      "notInterested": "Kein Interesse"
     },
     "history": {
       "title": "Wiedergabeverlauf",

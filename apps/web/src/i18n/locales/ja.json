@@ -930,7 +930,15 @@
     "shorts": {
       "noShorts": "ショートが見つかりません。",
       "loadingMore": "さらにショートを読み込み中...",
-      "noMore": "これ以上読み込めるショートはありません。"
+      "noMore": "これ以上読み込めるショートはありません。",
+      "mute": "ミュート",
+      "unmute": "ミュート解除",
+      "tapForSound": "タップして音声オン",
+      "previous": "前のショート",
+      "next": "次のショート",
+      "downvote": "低評価",
+      "showReactions": "リアクションを見る",
+      "notInterested": "興味なし"
     },
     "history": {
       "title": "視聴履歴",

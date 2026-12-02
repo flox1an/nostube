@@ -476,7 +476,6 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
               authorPubkey={video.pubkey}
               kind={video.kind}
               relays={relaysToUse}
-              layout="inline"
               className="h-11"
               currentTime={currentTime}
               identifier={video.identifier}

@@ -73,29 +73,26 @@ describe('guest reaction onboarding', () => {
     vi.clearAllMocks()
   })
 
-  it.each(['inline', 'vertical'] as const)(
-    'requires another deliberate upvote after signing in in the %s layout',
-    async layout => {
-      const { rerender } = render(wrap(<VideoReactionButtons {...props} layout={layout} />))
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in to upvote' }))
-      expect(screen.getByRole('dialog')).toHaveTextContent('tap the thumbs-up again')
-      expect(state.publish).not.toHaveBeenCalled()
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in to downvote' }))
-      expect(screen.getByRole('dialog')).toHaveTextContent('tap the thumbs-down again')
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Complete sign-in' }))
-      rerender(wrap(<VideoReactionButtons {...props} layout={layout} />))
-      expect(state.publish).not.toHaveBeenCalled()
-      fireEvent.click(screen.getByRole('button', { name: 'Upvote, 0 reactions' }))
-      await waitFor(() =>
-        expect(state.publish).toHaveBeenCalledWith(
-          expect.objectContaining({ event: expect.objectContaining({ kind: 7, content: '+' }) })
-        )
+  it('requires another deliberate upvote after signing in', async () => {
+    const { rerender } = render(wrap(<VideoReactionButtons {...props} />))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to upvote' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('tap the thumbs-up again')
+    expect(state.publish).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to downvote' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('tap the thumbs-down again')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sign-in' }))
+    rerender(wrap(<VideoReactionButtons {...props} />))
+    expect(state.publish).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Upvote, 0 reactions' }))
+    await waitFor(() =>
+      expect(state.publish).toHaveBeenCalledWith(
+        expect.objectContaining({ event: expect.objectContaining({ kind: 7, content: '+' }) })
       )
-    }
-  )
+    )
+  })
 
   it.each(['inline', 'vertical'] as const)(
     'never queues a guest payment in the %s layout',

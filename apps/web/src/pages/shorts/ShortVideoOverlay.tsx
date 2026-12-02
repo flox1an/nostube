@@ -1,8 +1,8 @@
 /**
  * Short Video Overlay Component
  *
- * Renders the interactive overlay for a short video: action buttons (reactions,
- * comments, share, report) and the bottom info bar (author, title, tags).
+ * Renders the interactive overlay for a short video: the action rail (author, upvote, comments,
+ * zap, share, more) and the bottom info bar (author, title, tags).
  *
  * Intentionally rendered in ShortsVideoPage at z-20, ABOVE the singleton
  * <video> element (z-10) and the slide thumbnail backgrounds (z-auto). This
@@ -10,20 +10,24 @@
  * `contain: paint` on the slide wrappers would otherwise trap any z-index set
  * inside them below the z-10 video overlay.
  *
- * Root is `pointer-events-none`; only the action sidebar and bottom bar have
+ * Root is `pointer-events-none`; only the action rail and the info bar's controls have
  * `pointer-events-auto` so that transparent areas pass taps through to the
  * video element for play/pause toggling.
  */
 import { Link } from 'react-router-dom'
 import { useEventStore } from 'applesauce-react/hooks'
 import { useTranslation } from 'react-i18next'
-import { VideoReactionButtons } from '@/components/VideoReactionButtons'
-import { FollowButton } from '@/components/FollowButton'
 import { UserAvatar } from '@nostube/widgets/components/UserAvatar'
 import { Button } from '@nostube/widgets/components/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@nostube/widgets/components/dropdown-menu'
+import { useIsMobile } from '@nostube/widgets/hooks/useIsMobile'
 import { formatDistance } from 'date-fns/formatDistance'
-import { memo, useEffect, useMemo, useState } from 'react'
-import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type VideoEvent,
   getPublishDate,
@@ -35,10 +39,24 @@ import { buildShareLinks } from '@nostube/core/share-links'
 import ShareButton from '@nostube/widgets/components/ShareButton'
 import { decodeVideoEventIdentifier } from '@nostube/core/nip19'
 import { useProfile, useReadRelays, useCommentCount, usePreloadVideoData } from '@/hooks'
+import { useFollowSet } from '@/hooks/useFollowSet'
+import { useMuteUser } from '@/hooks/useMuteUser'
+import { useVideoReactions } from '@/hooks/useVideoReactions'
 import { getSeenRelays } from 'applesauce-core/helpers/relays'
-import { MessageCircle, ExternalLink, Flag, Volume2, VolumeX } from 'lucide-react'
+import {
+  MessageCircle,
+  ExternalLink,
+  Flag,
+  MoreHorizontal,
+  Plus,
+  ThumbsDown,
+  ThumbsUp,
+  UserX,
+  Users,
+} from 'lucide-react'
 import { ReportDialog } from '@/components/ReportDialog'
-import { combineRelays } from '@/lib/utils'
+import { ZapButton } from '@/components/ZapButton'
+import { cn, combineRelays } from '@/lib/utils'
 import { buildProfileUrl } from '@/lib/nprofile'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { VideoComments } from '@/components/comments'
@@ -49,31 +67,32 @@ import { getOriginLink } from '@nostube/core/origin-utils'
 // Module-scope constant — avoids recreation on every render.
 const PRESET_RELAY_URLS = presetRelays.map(relay => relay.url)
 
+const RAIL_BUTTON = 'size-11 rounded-full'
+const RAIL_COUNT = 'text-xs font-semibold leading-4'
+
 interface ShortVideoOverlayProps {
   video: VideoEvent
-  /** Whether the singleton short-video player is muted. */
-  isMuted: boolean
-  /** Toggles audio for the singleton short-video player. */
-  onToggleMute: () => void
-  /** maxWidth matching the singleton <video> element, e.g. 'calc(100vh * 9 / 16)' */
+  /** maxWidth matching the singleton <video> element. */
   maxWidth: string
+  /** Increments on every double tap of this slide: upvote it unless already reacted. */
+  likeRequest: number
 }
 
 export const ShortVideoOverlay = memo(
-  function ShortVideoOverlay({ video, isMuted, onToggleMute, maxWidth }: ShortVideoOverlayProps) {
-    const { i18n } = useTranslation()
+  function ShortVideoOverlay({ video, maxWidth, likeRequest }: ShortVideoOverlayProps) {
+    const { t, i18n } = useTranslation()
     const dateLocale = getDateLocale(i18n.language)
+    const isMobile = useIsMobile()
     const metadata = useProfile({ pubkey: video.pubkey })
     const authorName = metadata?.display_name || metadata?.name || video?.pubkey?.slice(0, 8) || ''
-    const authorPicture = metadata?.picture
     const eventStore = useEventStore()
     const userReadRelays = useReadRelays()
     const [commentsOpen, setCommentsOpen] = useState(false)
     const [shareOpen, setShareOpen] = useState(false)
     const [showReportDialog, setShowReportDialog] = useState(false)
-    const [muted, setMuted] = useState(isMuted)
-    useEffect(() => setMuted(isMuted), [isMuted])
-    const { user } = useCurrentUser()
+    const [titleExpanded, setTitleExpanded] = useState(false)
+    const { followedPubkeys, addFollow, isLoading: followPending } = useFollowSet()
+    const { toggleMute: muteAuthor } = useMuteUser(video.pubkey)
     const videoAddress = video.identifier
       ? `${video.kind}:${video.pubkey}:${video.identifier}`
       : undefined
@@ -114,6 +133,28 @@ export const ShortVideoOverlay = memo(
       [eventRelays, pointerRelays, userReadRelays]
     )
 
+    const reactions = useVideoReactions({
+      eventId: video.id,
+      kind: video.kind,
+      authorPubkey: video.pubkey,
+      relays: reactionRelays,
+      identifier: video.identifier,
+    })
+    const { user } = reactions
+
+    // Double tap on the video: like once (upvote ignores repeats), never undo. A remounted
+    // slide starts from the current count, so returning to it never likes again.
+    const upvoteRef = useRef(reactions.upvote)
+    const handledLikeRef = useRef(likeRequest)
+    useEffect(() => {
+      upvoteRef.current = reactions.upvote
+    })
+    useEffect(() => {
+      if (likeRequest === handledLikeRef.current) return
+      handledLikeRef.current = likeRequest
+      void upvoteRef.current()
+    }, [likeRequest])
+
     // Preload reactions and comments for the current video.
     usePreloadVideoData({
       videoId: video.id,
@@ -139,129 +180,198 @@ export const ShortVideoOverlay = memo(
       [shareUrl, video.title, video.images]
     )
 
+    const canFollow =
+      !!user && user.pubkey !== video.pubkey && !followedPubkeys.includes(video.pubkey)
+    const isOwn = reactions.isOwnContent
+
     return (
       <div className="relative w-full h-full pointer-events-none text-white">
-        {/* Action sidebar — right rail, TikTok-style. data-no-drag keeps taps on the rail's
+        {/* Action rail — right side, TikTok-style. data-no-drag keeps taps on the rail's
             gaps from reaching the deck's tap-to-play handler. */}
         <div
-          className="short-actions absolute flex flex-col items-center gap-3 pointer-events-auto text-white"
+          className="short-actions absolute flex flex-col items-center gap-4 pointer-events-auto text-white"
           data-no-drag
           style={{
-            right: 'calc(1rem + env(safe-area-inset-right, 0px))',
-            bottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
+            right: 'calc(0.75rem + env(safe-area-inset-right, 0px))',
+            bottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))',
           }}
         >
-          <VideoReactionButtons
-            eventId={video.id}
-            kind={video.kind}
-            authorPubkey={video.pubkey}
-            relays={reactionRelays}
-            identifier={video.identifier}
-          />
+          {/* Author, with follow badge */}
+          <div className="relative mb-2">
+            <Link to={authorProfileUrl} aria-label={authorName}>
+              <UserAvatar
+                picture={metadata?.picture}
+                pubkey={video.pubkey}
+                name={authorName}
+                className="size-12 border-2 border-white"
+              />
+            </Link>
+            {canFollow && (
+              <button
+                type="button"
+                className="short-follow absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                onClick={() => void addFollow(video.pubkey).catch(console.error)}
+                disabled={followPending}
+                aria-label={t('common.follow')}
+              >
+                <Plus className="size-4" strokeWidth={3} />
+              </button>
+            )}
+          </div>
+
+          {/* Upvote (own content: opens the reactions list) */}
+          <div className="flex flex-col items-center gap-1">
+            <Button
+              variant="secondary"
+              size="icon"
+              className={RAIL_BUTTON}
+              onClick={isOwn ? reactions.openReactions : reactions.upvote}
+              disabled={isOwn ? reactions.totalReactions === 0 : reactions.isPending}
+              aria-label={
+                user
+                  ? isOwn
+                    ? t('video.viewUpvotes', { count: reactions.upvoteCount })
+                    : `Upvote, ${reactions.upvoteCount} reactions`
+                  : t('auth.context.signInUpvote')
+              }
+              aria-pressed={reactions.hasUpvoted}
+            >
+              <ThumbsUp className={cn('h-5 w-5', reactions.hasUpvoted && 'fill-current')} />
+            </Button>
+            <span className={RAIL_COUNT}>{reactions.upvoteCount}</span>
+          </div>
 
           {/* Comments */}
           <div className="flex flex-col items-center gap-1">
             <Button
               variant="secondary"
               size="icon"
-              className="size-11 rounded-full bg-black/60 text-white hover:bg-black/80"
+              className={RAIL_BUTTON}
               onClick={() => setCommentsOpen(true)}
-              aria-label="Comments"
+              aria-label={t('video.comments.title')}
             >
               <MessageCircle className="h-5 w-5" />
             </Button>
-            <span className="text-sm font-medium">{commentCount}</span>
+            <span className={RAIL_COUNT}>{commentCount}</span>
           </div>
 
-          {/* Share */}
-          <div className="flex flex-col items-center gap-1">
-            <ShareButton
-              shareOpen={shareOpen}
-              setShareOpen={setShareOpen}
-              shareUrl={shareUrl}
-              shareTitle={video.title}
-              shareLinks={shareLinks}
-              className="size-11 rounded-full bg-black/60 p-0 text-white hover:bg-black/80"
+          {reactions.hasLightningAddress && (
+            <ZapButton
+              eventId={video.id}
+              kind={video.kind}
+              authorPubkey={video.pubkey}
+              layout="vertical"
             />
-          </div>
+          )}
 
-          {/* Report (logged-in users only) */}
-          {user && (
-            <div className="flex flex-col items-center gap-1">
+          <ShareButton
+            shareOpen={shareOpen}
+            setShareOpen={setShareOpen}
+            shareUrl={shareUrl}
+            shareTitle={video.title}
+            shareLinks={shareLinks}
+            className={cn(RAIL_BUTTON, 'bg-black/60 p-0 text-white hover:bg-black/80')}
+          />
+
+          {/* Less frequent actions */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 variant="secondary"
                 size="icon"
-                className="size-11 rounded-full bg-black/60 text-white hover:bg-black/80"
-                onClick={() => setShowReportDialog(true)}
-                aria-label="Report"
+                className={RAIL_BUTTON}
+                aria-label={t('mute.moreActions')}
               >
-                <Flag className="h-5 w-5" />
+                <MoreHorizontal className="h-5 w-5" />
               </Button>
-            </div>
-          )}
-          {/* Audio */}
-          <div className="flex flex-col items-center gap-1">
-            <Button
-              variant="secondary"
-              size="icon"
-              className="size-11 rounded-full bg-black/60 text-white hover:bg-black/80"
-              onClick={() => {
-                setMuted(previousMuted => !previousMuted)
-                onToggleMute()
-              }}
-              aria-label={muted ? 'Unmute video' : 'Mute video'}
-            >
-              {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-            </Button>
-          </div>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="left" className="z-[70]">
+              {!isOwn && (
+                <DropdownMenuItem
+                  onSelect={() => void reactions.downvote()}
+                  disabled={!!user && (reactions.isPending || reactions.hasReacted)}
+                >
+                  <ThumbsDown
+                    className={cn('mr-2 h-4 w-4', reactions.hasDownvoted && 'fill-current')}
+                  />
+                  {user ? t('pages.shorts.downvote') : t('auth.context.signInDownvote')}
+                  <span className="ml-auto pl-4 text-muted-foreground">
+                    {reactions.downvoteCount}
+                  </span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onSelect={reactions.openReactions}
+                disabled={reactions.totalReactions === 0}
+              >
+                <Users className="mr-2 h-4 w-4" />
+                {t('pages.shorts.showReactions')}
+              </DropdownMenuItem>
+              {user && !isOwn && (
+                <DropdownMenuItem onSelect={() => void muteAuthor()}>
+                  <UserX className="mr-2 h-4 w-4" />
+                  {t('pages.shorts.notInterested')}
+                </DropdownMenuItem>
+              )}
+              {user && (
+                <DropdownMenuItem onSelect={() => setShowReportDialog(true)}>
+                  <Flag className="mr-2 h-4 w-4" />
+                  {t('video.reportVideo')}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         {/* Bottom info bar */}
         <div
-          className="short-info absolute bottom-0 left-0 right-0 bg-linear-to-t from-black/90 via-black/60 to-transparent pointer-events-none"
+          className="short-info absolute bottom-0 left-0 right-0 bg-linear-to-t from-black/80 via-black/40 to-transparent pointer-events-none"
           style={{
             paddingLeft: 'calc(1rem + env(safe-area-inset-left, 0px))',
             paddingRight: 'calc(5rem + env(safe-area-inset-right, 0px))',
-            paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+            paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
           }}
         >
           <div className="w-full" style={{ maxWidth }}>
-            <div className="short-author flex flex-col gap-3">
-              <FollowButton pubkey={video.pubkey} className="text-white self-start" />
-              <div className="flex items-center gap-4">
-                <Link to={authorProfileUrl}>
-                  <UserAvatar
-                    picture={authorPicture}
-                    pubkey={video.pubkey}
-                    name={authorName}
-                    className="h-10 w-10 border-2 border-white"
-                  />
-                </Link>
-                <div className="flex-1 min-w-0">
-                  <Link to={authorProfileUrl}>
-                    <div className="text-white font-semibold truncate">{authorName}</div>
-                  </Link>
-                  <div className="text-white/70 text-sm">
-                    {formatDistance(new Date(getPublishDate(video) * 1000), new Date(), {
-                      addSuffix: true,
-                      locale: dateLocale,
-                    })}
-                  </div>
-                </div>
-              </div>
+            <div className="short-author flex min-w-0 items-baseline gap-2">
+              <Link to={authorProfileUrl} className="truncate font-semibold text-white">
+                {authorName}
+              </Link>
+              <span className="shrink-0 text-sm text-white/70">
+                ·{' '}
+                {formatDistance(new Date(getPublishDate(video) * 1000), new Date(), {
+                  addSuffix: true,
+                  locale: dateLocale,
+                })}
+              </span>
             </div>
 
-            <div className="short-title text-white mt-2 line-clamp-3">
-              {video.title || video.description}
-            </div>
+            {(video.title || video.description) && (
+              <button
+                type="button"
+                data-no-drag
+                className={cn(
+                  'short-title mt-1 block w-full text-left text-sm text-white',
+                  titleExpanded
+                    ? 'max-h-[40dvh] overflow-y-auto whitespace-pre-wrap'
+                    : 'line-clamp-2'
+                )}
+                aria-expanded={titleExpanded}
+                onClick={() => setTitleExpanded(expanded => !expanded)}
+              >
+                {titleExpanded && video.description && video.description !== video.title
+                  ? `${video.title ? `${video.title}\n\n` : ''}${video.description}`
+                  : video.title || video.description}
+              </button>
+            )}
 
             {(video.tags.length > 0 || (video.origins && video.origins.length > 0)) && (
-              <div className="short-tags flex flex-wrap gap-2 mt-2">
+              <div className="short-tags flex flex-wrap gap-2 mt-1">
                 {video.tags.slice(0, 3).map(tag => (
                   <Link
                     key={tag}
                     to={`/tag/${tag}`}
-                    className="text-blue-400 text-sm hover:underline"
+                    className="text-sm font-semibold text-white hover:underline"
                   >
                     #{tag}
                   </Link>
@@ -269,6 +379,8 @@ export const ShortVideoOverlay = memo(
                 {video.origins &&
                   video.origins.map((origin, index) => {
                     const originUrl = getOriginLink(origin.originalUrl)
+                    const platform =
+                      origin.platform.charAt(0).toUpperCase() + origin.platform.slice(1)
 
                     return originUrl ? (
                       <a
@@ -277,10 +389,10 @@ export const ShortVideoOverlay = memo(
                         target="_blank"
                         rel="noopener noreferrer"
                         title={origin.platform}
-                        className="text-blue-400 text-sm hover:underline inline-flex items-center gap-1"
+                        className="text-white/80 text-sm hover:underline inline-flex items-center gap-1"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        {origin.platform.charAt(0).toUpperCase() + origin.platform.slice(1)}
+                        {platform}
                       </a>
                     ) : (
                       <span
@@ -288,7 +400,7 @@ export const ShortVideoOverlay = memo(
                         title={origin.platform}
                         className="text-white/70 text-sm"
                       >
-                        {origin.platform.charAt(0).toUpperCase() + origin.platform.slice(1)}
+                        {platform}
                       </span>
                     )
                   })}
@@ -298,6 +410,7 @@ export const ShortVideoOverlay = memo(
         </div>
 
         {/* Dialogs — rendered as portals so they are unaffected by z-index */}
+        {reactions.dialogs}
         <ReportDialog
           open={showReportDialog}
           onOpenChange={setShowReportDialog}
@@ -308,13 +421,18 @@ export const ShortVideoOverlay = memo(
 
         <Sheet open={commentsOpen} onOpenChange={setCommentsOpen}>
           <SheetContent
-            side="bottom"
-            className="h-[85dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-y-auto overflow-x-hidden max-w-2xl mx-auto pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+            side={isMobile ? 'bottom' : 'right'}
+            className={cn(
+              'overflow-y-auto overflow-x-hidden',
+              isMobile
+                ? 'h-[70dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px))] rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom,0px))]'
+                : 'w-full sm:max-w-md'
+            )}
           >
             <SheetHeader>
-              <SheetTitle>Comments</SheetTitle>
+              <SheetTitle className="sr-only">{t('video.comments.title')}</SheetTitle>
             </SheetHeader>
-            <div className="mt-4">
+            <div>
               <VideoComments
                 videoId={video.id}
                 authorPubkey={video.pubkey}
@@ -330,5 +448,7 @@ export const ShortVideoOverlay = memo(
     )
   },
   (prevProps, nextProps) =>
-    prevProps.video.id === nextProps.video.id && prevProps.maxWidth === nextProps.maxWidth
+    prevProps.video.id === nextProps.video.id &&
+    prevProps.maxWidth === nextProps.maxWidth &&
+    prevProps.likeRequest === nextProps.likeRequest
 )

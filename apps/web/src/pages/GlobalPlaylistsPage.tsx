@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { nip19 } from 'nostr-tools'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +9,7 @@ import { useGlobalPlaylists, type GlobalPlaylist } from '@/hooks'
 import { useProfile } from '@nostube/widgets/hooks/useProfile'
 import { buildProfileUrlFromPubkey } from '@/lib/nprofile'
 import { useReadRelays } from '@/hooks'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 interface GlobalPlaylistCardProps {
   playlist: GlobalPlaylist
@@ -88,12 +87,7 @@ export default function GlobalPlaylistsPage() {
   const { t } = useTranslation()
   const { playlists, isLoading } = useGlobalPlaylists()
 
-  useEffect(() => {
-    document.title = pageTitle(`${t('navigation.playlists')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('navigation.playlists')}`)
 
   return (
     <div className="max-w-560 mx-auto sm:p-4 p-2">

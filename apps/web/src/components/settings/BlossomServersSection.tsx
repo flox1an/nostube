@@ -15,16 +15,8 @@ import {
   removeServer,
   serverListSignature,
   setServerUpload,
+  withHttpsScheme,
 } from '@/lib/blossom-servers'
-
-function normalizeServerUrl(url: string): string {
-  const trimmed = url.trim()
-  if (!trimmed) return trimmed
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-  return `https://${trimmed}`
-}
 
 /**
  * The user's Blossom servers as one flat list. A checkbox per server decides whether uploads go
@@ -67,7 +59,7 @@ export function BlossomServersSection() {
 
   const handleAddServer = () => {
     if (!newServerUrl.trim()) return
-    const normalizedUrl = normalizeServerUrl(newServerUrl.trim())
+    const normalizedUrl = withHttpsScheme(newServerUrl.trim())
     setNewServerUrl('')
 
     // Block servers that re-encode videos

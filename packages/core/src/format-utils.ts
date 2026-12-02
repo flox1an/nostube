@@ -22,20 +22,6 @@ export function formatTimestamp(seconds: number): string {
 }
 
 /**
- * Format a Unix timestamp as a localized date string.
- *
- * @example
- * formatDateSimple(1704067200) // "Jan 1, 2024"
- */
-export function formatDateSimple(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-/**
  * Format a Unix timestamp as a full localized date and time string.
  *
  * @example

@@ -94,19 +94,10 @@ export function MobileBottomNav() {
             <SheetTitle className="text-lg">{t('navigation.more')}</SheetTitle>
           </SheetHeader>
           <nav aria-label={t('navigation.more')} className="space-y-1">
-            <Link
-              to="/upload"
-              onClick={() => setIsMoreOpen(false)}
-              aria-current={location.pathname === '/upload' ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-4 rounded-lg px-3 py-3 transition-colors',
-                location.pathname === '/upload' ? 'bg-accent' : 'hover:bg-accent'
-              )}
-            >
-              <Upload className="h-5 w-5" />
-              <span className="font-medium">{t('header.upload')}</span>
-            </Link>
-            {mobileMoreItems.map(item => {
+            {[
+              { id: 'upload', href: '/upload', icon: Upload, label: t('header.upload') },
+              ...mobileMoreItems,
+            ].map(item => {
               const isActive = location.pathname === item.href.split('?')[0]
               return (
                 <Link

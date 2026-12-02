@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom'
 import { useEventStore } from 'applesauce-react/hooks'
 import { createEventLoader } from 'applesauce-loaders/loaders'
 import { processEvents } from '@nostube/core/video-event'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useTranslation } from 'react-i18next'
 
 export function LikedVideosPage() {
@@ -32,29 +32,12 @@ export function LikedVideosPage() {
 
   const readRelays = useReadRelays()
 
-  useEffect(() => {
-    document.title = pageTitle(`${t('pages.likedVideos.title')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('pages.likedVideos.title')}`)
 
-  // Combine liked and zapped event IDs, removing duplicates
-  // Both arrays are already sorted by date, so we merge and dedupe
-  const combinedEventIds = useMemo(() => {
-    const seen = new Set<string>()
-    const combined: string[] = []
-
-    // Interleave liked and zapped, keeping rough date order
-    // Since both are sorted by date desc, we can just concat and dedupe
-    for (const id of [...likedEventIds, ...zappedEventIds]) {
-      if (!seen.has(id)) {
-        seen.add(id)
-        combined.push(id)
-      }
-    }
-    return combined
-  }, [likedEventIds, zappedEventIds])
+  const combinedEventIds = useMemo(
+    () => [...new Set([...likedEventIds, ...zappedEventIds])],
+    [likedEventIds, zappedEventIds]
+  )
 
   // Convert combinedEventIds to string for stable comparison
   const combinedIdsString = useMemo(() => {
@@ -69,7 +52,7 @@ export function LikedVideosPage() {
     // Get events directly from EventStore
     const events = combinedEventIds.map(id => eventStore.getEvent(id)).filter(Boolean)
 
-    const processed = processEvents(events, readRelays, {
+    return processEvents(events, readRelays, {
       blockPubkeys: blockedPubkeys,
       blossomServers: config.blossomServers,
       nsfwPubkeys: presetContent.nsfwPubkeys,
@@ -78,15 +61,6 @@ export function LikedVideosPage() {
       includeAudio: config.showAudioContent ?? true,
     })
 
-    // Final deduplication: filter out any duplicate videos by ID (just in case)
-    const seenIds = new Set<string>()
-    return processed.filter(video => {
-      if (seenIds.has(video.id)) {
-        return false
-      }
-      seenIds.add(video.id)
-      return true
-    })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- forceUpdate is an intentional trigger dep incremented after relay loads
   }, [
     combinedEventIds,

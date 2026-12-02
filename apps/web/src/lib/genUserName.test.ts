@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { genUserName } from './genUserName'
+import { genUserName } from '@nostube/core/gen-user-name'
 
 describe('genUserName', () => {
   it('generates a deterministic name from a seed', () => {

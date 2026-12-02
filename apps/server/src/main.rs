@@ -778,14 +778,7 @@ async fn dispatch(State(app): State<App>, req: Request<Body>) -> Response {
         "atom.xml" => return seo::feed(&app.relay, &app.branding.public_config(), true).await,
         "robots.txt" => return seo::robots(&app.branding.public_config()),
         "manifest.webmanifest" => {
-            return (
-                [
-                    (header::CONTENT_TYPE, "application/manifest+json"),
-                    (header::CACHE_CONTROL, "no-cache"),
-                ],
-                app.branding.manifest(),
-            )
-                .into_response()
+            return seo::no_cache("application/manifest+json", app.branding.manifest())
         }
         _ => {}
     }
@@ -798,14 +791,7 @@ async fn dispatch(State(app): State<App>, req: Request<Body>) -> Response {
     let shell = Web::get("index.html").expect("embedded index.html");
     let shell = std::str::from_utf8(&shell.data).expect("index.html is UTF-8");
     let html = seo::shell(&app.relay, &app.branding.public_config(), &path, shell).await;
-    (
-        [
-            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-        ],
-        html,
-    )
-        .into_response()
+    seo::no_cache("text/html; charset=utf-8", html)
 }
 
 /// Blobs come from allowed writers, who hold no admin rights (CONTEXT.md): whatever type a

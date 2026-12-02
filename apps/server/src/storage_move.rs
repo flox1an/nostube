@@ -291,21 +291,12 @@ async fn move_one(
 
 /// Write the job privately (0600) and atomically, so a crash never leaves half a row.
 fn save(path: &Path, job: &Job) -> Result<(), String> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let temp = path.with_extension("json.tmp");
-    let write = || -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(true)
-            .write(true)
-            .mode(0o600)
-            .open(&temp)?;
-        file.write_all(&serde_json::to_vec(job).expect("job serializes"))?;
-        file.sync_all()?;
-        std::fs::rename(&temp, path)
-    };
-    write().map_err(|e| format!("cannot write {}: {e}", path.display()))
+    crate::tls::write_atomic(
+        path,
+        &serde_json::to_vec(job).expect("job serializes"),
+        0o600,
+    )
+    .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 #[cfg(test)]

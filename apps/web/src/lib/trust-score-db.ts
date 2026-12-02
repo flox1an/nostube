@@ -9,6 +9,7 @@
  * Uses a single object store keyed by target pubkey.
  */
 import type { TrustScoreResult } from '@/nostr/contextvm'
+import { createDatabaseOpener, withTransaction } from './idb'
 
 const DB_NAME = 'nostube-trust-scores'
 const DB_VERSION = 1
@@ -21,30 +22,11 @@ interface StoredEntry {
   timestamp: number
 }
 
-let dbPromise: Promise<IDBDatabase> | null = null
-
-function openDB(): Promise<IDBDatabase> {
-  if (dbPromise) return dbPromise
-
-  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'pubkey' })
-      }
-    }
-
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => {
-      dbPromise = null
-      reject(request.error)
-    }
-  })
-
-  return dbPromise
-}
+const openDB = createDatabaseOpener(DB_NAME, DB_VERSION, db => {
+  if (!db.objectStoreNames.contains(STORE_NAME)) {
+    db.createObjectStore(STORE_NAME, { keyPath: 'pubkey' })
+  }
+})
 
 /**
  * Get multiple cached trust score results (stale-while-revalidate).
@@ -102,10 +84,7 @@ export async function setCachedResults(results: TrustScoreResult[]): Promise<voi
     const db = await openDB()
     const now = Date.now()
 
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      const store = tx.objectStore(STORE_NAME)
-
+    return withTransaction(db, STORE_NAME, 'readwrite', store => {
       for (const result of results) {
         const entry: StoredEntry = {
           pubkey: result.targetPubkey,
@@ -114,9 +93,6 @@ export async function setCachedResults(results: TrustScoreResult[]): Promise<voi
         }
         store.put(entry)
       }
-
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
     })
   } catch {
     // Silently fail — cache is best-effort
@@ -127,11 +103,8 @@ export async function setCachedResults(results: TrustScoreResult[]): Promise<voi
 export async function clearAllCached(): Promise<void> {
   try {
     const db = await openDB()
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      tx.objectStore(STORE_NAME).clear()
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
+    return withTransaction(db, STORE_NAME, 'readwrite', store => {
+      store.clear()
     })
   } catch {
     // Silently fail
@@ -145,9 +118,7 @@ export async function pruneExpired(): Promise<void> {
     const db = await openDB()
     const now = Date.now()
 
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      const store = tx.objectStore(STORE_NAME)
+    return withTransaction(db, STORE_NAME, 'readwrite', store => {
       const request = store.openCursor()
 
       request.onsuccess = () => {
@@ -160,9 +131,6 @@ export async function pruneExpired(): Promise<void> {
           cursor.continue()
         }
       }
-
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
     })
   } catch {
     // Ignore prune errors

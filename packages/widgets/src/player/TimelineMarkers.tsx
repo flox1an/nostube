@@ -2,7 +2,7 @@ import { useMemo, useState, memo, useRef, useEffect, useCallback } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { useProfile } from '../hooks/useProfile'
 import { useImageCascade } from '../hooks/useImageCascade'
-import { getInvoiceAmount } from '@nostube/core/zap-utils'
+import { getSatoshisAmountFromBolt11 as getInvoiceAmount } from 'nostr-tools/nip57'
 import type { NostrEvent } from 'nostr-tools'
 import { Zap } from 'lucide-react'
 

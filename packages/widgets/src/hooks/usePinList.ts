@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { use$, useEventStore } from 'applesauce-react/hooks'
 import type { RelayPool } from 'applesauce-relay'
-import { loadPinList, newestPinList, parsePinRefs } from '@nostube/core/pin-list'
+import { loadPinList, newestEvent, parsePinRefs } from '@nostube/core/pin-list'
 
 /** Load before editing: a failed request must never become an empty list to overwrite. */
 export function usePinList(pool: RelayPool, relays: string[], pubkey: string | undefined) {
@@ -30,7 +30,7 @@ export function usePinList(pool: RelayPool, relays: string[], pubkey: string | u
       cancelled = true
     }
   }, [pool, store, key, pubkey, relays])
-  const event = newestPinList(events ?? [])
+  const event = newestEvent(events ?? [])
   const refs = useMemo(
     () => (event ? parsePinRefs(event.tags).map(ref => ref.address ?? ref.id!) : []),
     [event]

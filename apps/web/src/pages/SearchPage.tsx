@@ -3,7 +3,7 @@ import { SearchFiltersButton } from '@/components/SearchFiltersButton'
 import { Button } from '@nostube/widgets/components/button'
 import { VideoTimelinePage } from '@/components/VideoTimelinePage'
 import { useSearchVideos } from '@/hooks/useSearchVideos'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
   DEFAULT_SEARCH_FILTERS,
   applySearchFilters,
@@ -16,7 +16,7 @@ import {
   type SearchTypeFilter,
 } from '@/lib/search-filters'
 import { getKindsForType } from '@nostube/core/video-types'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useTranslation } from 'react-i18next'
 
 const typeFilters: SearchTypeFilter[] = ['all', 'videos', 'shorts', 'audio']
@@ -104,16 +104,7 @@ export function SearchPage() {
   )
 
   // Update document title
-  useEffect(() => {
-    if (query) {
-      document.title = pageTitle(`Search: ${query}`)
-    } else {
-      document.title = appTitle()
-    }
-    return () => {
-      document.title = appTitle()
-    }
-  }, [query])
+  usePageTitle(query ? `Search: ${query}` : undefined)
 
   if (!query) {
     return (

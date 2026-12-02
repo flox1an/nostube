@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { History, ListVideo, ThumbsUp, ChevronRight, LogIn } from 'lucide-react'
@@ -14,7 +14,7 @@ import {
 import { buildProfileUrlFromPubkey } from '@/lib/nprofile'
 import { AuthDialog } from '@/components/auth/AuthDialog'
 import { EmptyState } from '@/components/EmptyState'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 interface LibrarySectionProps {
   icon: React.ElementType
@@ -59,12 +59,7 @@ export function LibraryPage() {
   const { user } = useCurrentUser()
   const [authDialogOpen, setAuthDialogOpen] = useState(false)
 
-  useEffect(() => {
-    document.title = pageTitle(`${t('navigation.library')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('navigation.library')}`)
 
   // History is local-only and cheap to read; liked/playlist data reuse the
   // same hooks the standalone History/Playlists/Liked-videos pages already

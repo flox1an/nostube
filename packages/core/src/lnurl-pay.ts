@@ -1,6 +1,6 @@
 import { bech32 } from '@scure/base'
 import { verifyEvent, type NostrEvent } from 'nostr-tools'
-import { getInvoiceAmount } from './zap-utils'
+import { getSatoshisAmountFromBolt11 as getInvoiceAmount } from 'nostr-tools/nip57'
 
 /** A zap failure the UI shows as a translated error `code` with `params`. */
 export class ZapError extends Error {

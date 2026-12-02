@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { Outlet, useLocation, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,7 +12,7 @@ import {
   Settings,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import {
   Select,
   SelectContent,
@@ -210,18 +210,7 @@ export function SettingsLayout() {
   const isOldViewTrackingHash = currentPath === 'network' && location.hash === '#view-tracking'
 
   // Update document title — call BEFORE any early returns per Rules of Hooks
-  useEffect(() => {
-    if (isIndex) {
-      document.title = pageTitle(`${t('settings.title')}`)
-    } else if (currentCategory) {
-      document.title = pageTitle(`${t(currentCategory.labelKey)}`)
-    } else {
-      document.title = pageTitle(`${t('settings.title')}`)
-    }
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t, isIndex, currentCategory])
+  usePageTitle(`${t(!isIndex && currentCategory ? currentCategory.labelKey : 'settings.title')}`)
 
   // Old URL redirect
   if (redirectTarget) {

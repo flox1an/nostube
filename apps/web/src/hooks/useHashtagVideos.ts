@@ -13,6 +13,7 @@ import {
 } from '@nostube/core/video-event'
 import { useSelectedPreset } from './useSelectedPreset'
 import { useReportedPubkeys } from './useReportedPubkeys'
+import { useVideoProcessOptions } from './useVideoProcessOptions'
 import type { NostrEvent } from 'nostr-tools'
 import type { Filter } from 'nostr-tools/filter'
 import type { RelayReqEventMessage } from 'applesauce-relay'
@@ -55,6 +56,7 @@ export function useHashtagVideos({
   const eventStore = useEventStore()
   const { presetContent, selectedPubkey } = useSelectedPreset()
   const blockedPubkeys = useReportedPubkeys()
+  const processOptions = useVideoProcessOptions(config, presetContent, blockedPubkeys)
 
   // Phase 1: Native videos with #t tags (reactive via use$)
   const [loading, setLoading] = useState(true)
@@ -107,24 +109,8 @@ export function useHashtagVideos({
   // Process native events
   const nativeVideos = useMemo(() => {
     const eventList = nativeEvents ?? []
-    return processEvents(eventList, relays, {
-      blockPubkeys: blockedPubkeys,
-      blossomServers: config.blossomServers,
-      nsfwPubkeys: presetContent.nsfwPubkeys,
-      reportedEventIds: config.reportedEventIds,
-      includeYouTube: config.showYouTubeContent ?? true,
-      includeAudio: config.showAudioContent ?? true,
-    })
-  }, [
-    nativeEvents,
-    relays,
-    blockedPubkeys,
-    config.blossomServers,
-    presetContent.nsfwPubkeys,
-    config.reportedEventIds,
-    config.showYouTubeContent,
-    config.showAudioContent,
-  ])
+    return processEvents(eventList, relays, processOptions)
+  }, [nativeEvents, relays, processOptions])
 
   // Reset state when tag changes
   useEffect(() => {
@@ -343,27 +329,10 @@ export function useHashtagVideos({
 
   // Merge and deduplicate videos
   const mergedVideos = useMemo(() => {
-    // Use Map for O(1) deduplication by event ID
-    const videoMap = new Map<string, VideoEvent>()
-
-    // Add native videos first
-    nativeVideos.forEach(video => {
-      videoMap.set(video.id, video)
-    })
-
-    // Add labeled videos (skip if already exists by ID)
-    labeledVideos.forEach(video => {
-      if (!videoMap.has(video.id)) {
-        videoMap.set(video.id, video)
-      }
-    })
-
-    // Add external search results (case-insensitive supplement, skip duplicates)
-    externalVideos.forEach(video => {
-      if (!videoMap.has(video.id)) {
-        videoMap.set(video.id, video)
-      }
-    })
+    const videoMap = new Map(nativeVideos.map(video => [video.id, video]))
+    for (const video of [...labeledVideos, ...externalVideos]) {
+      if (!videoMap.has(video.id)) videoMap.set(video.id, video)
+    }
 
     // Deduplicate by identifier (same video posted as both addressable and regular events).
     // Search-service hits bypass processEvent, so preset NSFW and blocked authors are filtered here.
@@ -436,16 +405,9 @@ export function useHashtagVideos({
  * Looks for 'e' tags in kind 1985 events
  */
 function extractVideoIdsFromLabels(labelEvents: NostrEvent[]): Set<string> {
-  const videoIds = new Set<string>()
-
-  labelEvents.forEach(event => {
-    event.tags.forEach(tag => {
-      // Extract e tags (event references)
-      if (tag[0] === 'e' && tag[1]) {
-        videoIds.add(tag[1])
-      }
-    })
-  })
-
-  return videoIds
+  return new Set(
+    labelEvents.flatMap(event =>
+      event.tags.filter(tag => tag[0] === 'e' && tag[1]).map(tag => tag[1])
+    )
+  )
 }

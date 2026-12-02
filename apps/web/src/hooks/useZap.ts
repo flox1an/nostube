@@ -3,7 +3,8 @@ import { useEventStore } from 'applesauce-react/hooks'
 import { useCurrentUser } from '@/hooks'
 import { useWalletContext as useWallet } from '@/contexts/WalletContext'
 import { useInteractionRelays } from '@/hooks/useUserRelays'
-import { getRecipientZapEndpoint, createZapRequest, requestInvoice } from '@nostube/core/zap-utils'
+import { createZapRequest, requestInvoice } from '@nostube/core/zap-utils'
+import { getZapEndpoint as getRecipientZapEndpoint } from 'nostr-tools/nip57'
 import { toast } from 'sonner'
 
 interface UseZapOptions {

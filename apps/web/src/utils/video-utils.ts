@@ -25,6 +25,18 @@ export function buildVideoPath(link: string, type: VideoType = 'video'): string 
   return type === 'shorts' ? `/short/${link}` : `/v/${link}`
 }
 
+function videoSearch(options?: VideoUrlOptions): string {
+  const params = new URLSearchParams()
+  if (options?.playlist) params.set('playlist', options.playlist)
+  if (options?.timestamp && options.timestamp > 0) {
+    params.set('t', String(Math.floor(options.timestamp)))
+  }
+  if (options?.comment) params.set('comment', options.comment)
+  if (options?.autoplay) params.set('autoplay', 'true')
+  const search = params.toString()
+  return search ? `?${search}` : ''
+}
+
 /**
  * Build a complete video URL with optional query parameters
  * @param link - The nevent or video identifier
@@ -36,27 +48,7 @@ export function buildVideoUrl(
   type: VideoType = 'video',
   options?: VideoUrlOptions
 ): string {
-  const path = buildVideoPath(link, type)
-
-  if (!options) return path
-
-  const params = new URLSearchParams()
-
-  if (options.playlist) {
-    params.set('playlist', options.playlist)
-  }
-  if (options.timestamp && options.timestamp > 0) {
-    params.set('t', String(Math.floor(options.timestamp)))
-  }
-  if (options.comment) {
-    params.set('comment', options.comment)
-  }
-  if (options.autoplay) {
-    params.set('autoplay', 'true')
-  }
-
-  const queryString = params.toString()
-  return queryString ? `${path}?${queryString}` : path
+  return buildVideoPath(link, type) + videoSearch(options)
 }
 
 /**
@@ -75,24 +67,7 @@ export function buildVideoUrlObject(
   type: VideoType = 'video',
   options?: VideoUrlOptions
 ): { pathname: string; search: string } {
-  const pathname = buildVideoPath(link, type)
-  const params = new URLSearchParams()
-
-  if (options?.playlist) {
-    params.set('playlist', options.playlist)
-  }
-  if (options?.timestamp && options.timestamp > 0) {
-    params.set('t', String(Math.floor(options.timestamp)))
-  }
-  if (options?.comment) {
-    params.set('comment', options.comment)
-  }
-  if (options?.autoplay) {
-    params.set('autoplay', 'true')
-  }
-
-  const search = params.toString()
-  return { pathname, search: search ? `?${search}` : '' }
+  return { pathname: buildVideoPath(link, type), search: videoSearch(options) }
 }
 
 // Constants for ultra-wide video detection

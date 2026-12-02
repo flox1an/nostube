@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ScrollToTop } from '@/components/ScrollToTop'
 import { RelayBrowsingProvider } from '@/contexts/RelayBrowsingContext'
@@ -21,8 +21,10 @@ import {
   SubscriptionsPageLoader,
   UploadPageLoader,
   VideoNotesPageLoader,
+  VideoPageLoader,
+  SettingsMenuLoader,
+  SettingsContentLoader,
 } from '@/components/page-loaders'
-import { Skeleton } from '@nostube/widgets/components/skeleton'
 import { nip19 } from 'nostr-tools'
 import { getInstanceConfig } from '@nostube/core/instance-config'
 
@@ -31,142 +33,44 @@ import { getInstanceConfig } from '@nostube/core/instance-config'
 const instance = getInstanceConfig()
 const startCreator = instance?.startPage?.creator
 
-const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })))
-const ShortsPage = lazy(() => import('./pages/ShortsPage').then(m => ({ default: m.ShortsPage })))
-const ShortsVideoPage = lazy(() =>
-  import('./pages/ShortsVideoPage').then(m => ({ default: m.ShortsVideoPage }))
-)
-const SubscriptionsPage = lazy(() =>
-  import('./pages/SubscriptionsPage').then(m => ({ default: m.SubscriptionsPage }))
-)
-const LikedVideosPage = lazy(() =>
-  import('./pages/LikedVideosPage').then(m => ({ default: m.LikedVideosPage }))
-)
-const VideoPage = lazy(() => import('./pages/VideoPage').then(m => ({ default: m.VideoPage })))
-const LivePage = lazy(() => import('./pages/LivePage').then(m => ({ default: m.LivePage })))
-const LiveStreamPage = lazy(() =>
-  import('./pages/LiveStreamPage').then(m => ({ default: m.LiveStreamPage }))
-)
-const DesktopPlayerPage = lazy(() =>
-  import('./pages/DesktopPlayerPage').then(m => ({ default: m.DesktopPlayerPage }))
-)
-const DesktopAuthPage = lazy(() =>
-  import('./pages/DesktopAuthPage').then(m => ({ default: m.DesktopAuthPage }))
-)
-const AuthorPage = lazy(() => import('./pages/AuthorPage').then(m => ({ default: m.AuthorPage })))
-const HashtagPage = lazy(() =>
-  import('./pages/HashtagPage').then(m => ({ default: m.HashtagPage }))
-)
-const CategoryPage = lazy(() =>
-  import('./pages/CategoryPage').then(m => ({ default: m.CategoryPage }))
-)
-const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })))
-const HistoryPage = lazy(() =>
-  import('./pages/HistoryPage').then(m => ({ default: m.HistoryPage }))
-)
-const LibraryPage = lazy(() =>
-  import('./pages/LibraryPage').then(m => ({ default: m.LibraryPage }))
-)
-const VideoNotesPage = lazy(() =>
-  import('./pages/VideoNotesPage').then(m => ({ default: m.VideoNotesPage }))
-)
-const UploadPage = lazy(() => import('./pages/UploadPage').then(m => ({ default: m.UploadPage })))
+// Keeps each page's own prop types, so `<LiveStreamPage chatOnly />` still type-checks.
+function named<K extends string, P>(loader: () => Promise<Record<K, ComponentType<P>>>, key: K) {
+  return lazy(() => loader().then(module => ({ default: module[key] })))
+}
+
+function page(element: ReactNode, Fallback: ComponentType | null = PageLoader) {
+  return <Suspense fallback={Fallback ? <Fallback /> : null}>{element}</Suspense>
+}
+
+const HomePage = named(() => import('./pages/HomePage'), 'HomePage')
+const ShortsPage = named(() => import('./pages/ShortsPage'), 'ShortsPage')
+const ShortsVideoPage = named(() => import('./pages/shorts'), 'ShortsVideoPage')
+const SubscriptionsPage = named(() => import('./pages/SubscriptionsPage'), 'SubscriptionsPage')
+const LikedVideosPage = named(() => import('./pages/LikedVideosPage'), 'LikedVideosPage')
+const VideoPage = named(() => import('./pages/VideoPage'), 'VideoPage')
+const LivePage = named(() => import('./pages/LivePage'), 'LivePage')
+const LiveStreamPage = named(() => import('./pages/LiveStreamPage'), 'LiveStreamPage')
+const DesktopPlayerPage = named(() => import('./pages/DesktopPlayerPage'), 'DesktopPlayerPage')
+const DesktopAuthPage = named(() => import('./pages/DesktopAuthPage'), 'DesktopAuthPage')
+const AuthorPage = named(() => import('./pages/AuthorPage'), 'AuthorPage')
+const HashtagPage = named(() => import('./pages/HashtagPage'), 'HashtagPage')
+const CategoryPage = named(() => import('./pages/CategoryPage'), 'CategoryPage')
+const SearchPage = named(() => import('./pages/SearchPage'), 'SearchPage')
+const HistoryPage = named(() => import('./pages/HistoryPage'), 'HistoryPage')
+const LibraryPage = named(() => import('./pages/LibraryPage'), 'LibraryPage')
+const VideoNotesPage = named(() => import('./pages/VideoNotesPage'), 'VideoNotesPage')
+const UploadPage = named(() => import('./pages/UploadPage'), 'UploadPage')
 const PlaylistPage = lazy(() => import('./pages/GlobalPlaylistsPage'))
 const SinglePlaylistPage = lazy(() => import('./pages/SinglePlaylistPage'))
-const SettingsLayout = lazy(() =>
-  import('./pages/settings/SettingsLayout').then(m => ({ default: m.SettingsLayout }))
+const SettingsLayout = named(() => import('./pages/settings/SettingsLayout'), 'SettingsLayout')
+const CategorySettingsPage = named(
+  () => import('./pages/settings/CategorySettingsPage'),
+  'CategorySettingsPage'
 )
-const GeneralSettingsPage = lazy(() =>
-  import('./pages/settings/GeneralSettingsPage').then(m => ({ default: m.GeneralSettingsPage }))
-)
-const RelaysSettingsPage = lazy(() =>
-  import('./pages/settings/RelaysSettingsPage').then(m => ({ default: m.RelaysSettingsPage }))
-)
-const BlossomSettingsPage = lazy(() =>
-  import('./pages/settings/BlossomSettingsPage').then(m => ({ default: m.BlossomSettingsPage }))
-)
-const CachingSettingsPage = lazy(() =>
-  import('./pages/settings/CachingSettingsPage').then(m => ({ default: m.CachingSettingsPage }))
-)
-const CacheSettingsPage = lazy(() =>
-  import('./pages/settings/CacheSettingsPage').then(m => ({ default: m.CacheSettingsPage }))
-)
-const MissingVideosSettingsPage = lazy(() =>
-  import('./pages/settings/MissingVideosSettingsPage').then(m => ({
-    default: m.MissingVideosSettingsPage,
-  }))
-)
-const PresetsSettingsPage = lazy(() =>
-  import('./pages/settings/PresetsSettingsPage').then(m => ({
-    default: m.PresetsSettingsPage,
-  }))
-)
-const CategorySettingsPage = lazy(() =>
-  import('./pages/settings/CategorySettingsPage').then(m => ({ default: m.CategorySettingsPage }))
-)
-const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })))
-const Mp4DebugPage = lazy(() =>
-  import('./pages/Mp4DebugPage').then(m => ({ default: m.Mp4DebugPage }))
-)
-const NostrHandlerPage = lazy(() =>
-  import('./pages/NostrHandlerPage').then(m => ({ default: m.NostrHandlerPage }))
-)
+const AdminPage = named(() => import('./pages/AdminPage'), 'AdminPage')
+const Mp4DebugPage = named(() => import('./pages/Mp4DebugPage'), 'Mp4DebugPage')
+const NostrHandlerPage = named(() => import('./pages/NostrHandlerPage'), 'NostrHandlerPage')
 const NotFound = lazy(() => import('./pages/NotFound'))
-
-function VideoPageLoader() {
-  return (
-    <div className="max-w-560 mx-auto sm:py-4 pb-8 md:px-4">
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_384px] 2xl:grid-cols-[1fr_512px] gap-0 lg:gap-4">
-        {/* Left column: video + info */}
-        <div className="flex flex-col">
-          <Skeleton className="w-full aspect-video" />
-          <div className="p-2 md:p-0 mt-3 space-y-3">
-            <Skeleton className="h-7 w-3/4" />
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <Skeleton className="h-5 w-32" />
-            </div>
-          </div>
-        </div>
-        {/* Right column: sidebar */}
-        <div className="w-full p-2 md:p-0 space-y-3 mt-4 lg:mt-0">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex gap-2">
-              <Skeleton className="w-40 2xl:w-56 aspect-video rounded-2xl shrink-0" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-3 w-24" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function SettingsMenuLoader() {
-  return (
-    <div className="container mx-auto py-8 max-w-2xl px-4">
-      <Skeleton className="h-9 w-32 mb-6" />
-      <div className="space-y-1">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-12 w-full rounded-lg" />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function SettingsContentLoader() {
-  return (
-    <div className="space-y-4">
-      <Skeleton className="h-5 w-3/4" />
-      <Skeleton className="h-32 w-full rounded-lg" />
-      <Skeleton className="h-32 w-full rounded-lg" />
-    </div>
-  )
-}
 
 function ServerAdmin() {
   const location = useLocation()
@@ -184,14 +88,7 @@ export function AppRouter() {
         <Routes>
           {/* Live viewing is public-Nostr discovery; server instances never register it. */}
           {!instance && (
-            <Route
-              path="/live/:naddr/chat"
-              element={
-                <Suspense fallback={<PageLoader />}>
-                  <LiveStreamPage chatOnly />
-                </Suspense>
-              }
-            />
+            <Route path="/live/:naddr/chat" element={page(<LiveStreamPage chatOnly />)} />
           )}
           <Route path="/" element={<MainLayout />}>
             <Route
@@ -200,326 +97,74 @@ export function AppRouter() {
                 startCreator ? (
                   <Navigate to={`/p/${nip19.npubEncode(startCreator)}`} replace />
                 ) : (
-                  <Suspense fallback={<PageLoader />}>
-                    <HomePage />
-                  </Suspense>
+                  page(<HomePage />)
                 )
               }
             />
             <Route path="/explore" element={<Navigate to="/" replace />} />
             {!instance && (
               <>
-                <Route
-                  path="/live"
-                  element={
-                    <Suspense fallback={<PageLoader />}>
-                      <LivePage />
-                    </Suspense>
-                  }
-                />
-                <Route
-                  path="/live/:naddr"
-                  element={
-                    <Suspense fallback={<VideoPageLoader />}>
-                      <LiveStreamPage />
-                    </Suspense>
-                  }
-                />
+                <Route path="/live" element={page(<LivePage />)} />
+                <Route path="/live/:naddr" element={page(<LiveStreamPage />, VideoPageLoader)} />
               </>
             )}
-            <Route
-              path="/shorts"
-              element={
-                <Suspense fallback={<ShortsFeedPageLoader />}>
-                  <ShortsPage />
-                </Suspense>
-              }
-            />
+            <Route path="/shorts" element={page(<ShortsPage />, ShortsFeedPageLoader)} />
             <Route
               path="/subscriptions"
-              element={
-                <Suspense fallback={<SubscriptionsPageLoader />}>
-                  <SubscriptionsPage />
-                </Suspense>
-              }
+              element={page(<SubscriptionsPage />, SubscriptionsPageLoader)}
             />
             <Route
               path="/liked-videos"
-              element={
-                <Suspense fallback={<LikedVideosPageLoader />}>
-                  <LikedVideosPage />
-                </Suspense>
-              }
+              element={page(<LikedVideosPage />, LikedVideosPageLoader)}
             />
-            <Route
-              path="/v/:nevent"
-              element={
-                <Suspense fallback={<VideoPageLoader />}>
-                  <VideoPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/v/:nevent"
-              element={
-                <Suspense fallback={<VideoPageLoader />}>
-                  <VideoPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/author/:nprofile"
-              element={
-                <Suspense fallback={<AuthorPageLoader />}>
-                  <AuthorPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/author/:nprofile/:tab"
-              element={
-                <Suspense fallback={<AuthorPageLoader />}>
-                  <AuthorPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/p/:nprofile"
-              element={
-                <Suspense fallback={<AuthorPageLoader />}>
-                  <AuthorPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/p/:nprofile/:tab"
-              element={
-                <Suspense fallback={<AuthorPageLoader />}>
-                  <AuthorPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/tag/:tag"
-              element={
-                <Suspense fallback={<HashtagPageLoader />}>
-                  <HashtagPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/category/:category"
-              element={
-                <Suspense fallback={<PageLoader />}>
-                  <CategoryPage />
-                </Suspense>
-              }
-            />
+            <Route path="/v/:nevent" element={page(<VideoPage />, VideoPageLoader)} />
+            {[
+              '/author/:nprofile',
+              '/author/:nprofile/:tab',
+              '/p/:nprofile',
+              '/p/:nprofile/:tab',
+            ].map(path => (
+              <Route key={path} path={path} element={page(<AuthorPage />, AuthorPageLoader)} />
+            ))}
+            <Route path="/tag/:tag" element={page(<HashtagPage />, HashtagPageLoader)} />
+            <Route path="/category/:category" element={page(<CategoryPage />)} />
             <Route
               path="/search"
               element={
-                instance ? (
-                  <Navigate to="/" replace />
-                ) : (
-                  <Suspense fallback={<SearchPageLoader />}>
-                    <SearchPage />
-                  </Suspense>
-                )
+                instance ? <Navigate to="/" replace /> : page(<SearchPage />, SearchPageLoader)
               }
             />
-            <Route
-              path="/history"
-              element={
-                <Suspense fallback={<HistoryPageLoader />}>
-                  <HistoryPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/library"
-              element={
-                <Suspense fallback={<LibraryPageLoader />}>
-                  <LibraryPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/video-notes"
-              element={
-                <Suspense fallback={<VideoNotesPageLoader />}>
-                  <VideoNotesPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/upload"
-              element={
-                <Suspense fallback={<UploadPageLoader />}>
-                  <UploadPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/playlists"
-              element={
-                <Suspense fallback={<GlobalPlaylistsPageLoader />}>
-                  <PlaylistPage />
-                </Suspense>
-              }
-            />
+            <Route path="/history" element={page(<HistoryPage />, HistoryPageLoader)} />
+            <Route path="/library" element={page(<LibraryPage />, LibraryPageLoader)} />
+            <Route path="/video-notes" element={page(<VideoNotesPage />, VideoNotesPageLoader)} />
+            <Route path="/upload" element={page(<UploadPage />, UploadPageLoader)} />
+            <Route path="/playlists" element={page(<PlaylistPage />, GlobalPlaylistsPageLoader)} />
             <Route
               path="/playlist/:nip19"
-              element={
-                <Suspense fallback={<SinglePlaylistPageLoader />}>
-                  <SinglePlaylistPage />
-                </Suspense>
-              }
+              element={page(<SinglePlaylistPage />, SinglePlaylistPageLoader)}
             />
-            <Route
-              path="/settings"
-              element={
-                <Suspense fallback={<SettingsMenuLoader />}>
-                  <SettingsLayout />
-                </Suspense>
-              }
-            >
-              {/* New category routes: presets has its own component, :category is the generic handler */}
-              <Route
-                path="presets"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <PresetsSettingsPage />
-                  </Suspense>
-                }
-              />
+            <Route path="/settings" element={page(<SettingsLayout />, SettingsMenuLoader)}>
               <Route
                 path=":category"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <CategorySettingsPage />
-                  </Suspense>
-                }
-              />
-              {/* Legacy redirect routes (kept for backward compatibility) */}
-              <Route
-                path="general"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <GeneralSettingsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="relays"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <RelaysSettingsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="blossom"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <BlossomSettingsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="caching"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <CachingSettingsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="cache"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <CacheSettingsPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path="missing-videos"
-                element={
-                  <Suspense fallback={<SettingsContentLoader />}>
-                    <MissingVideosSettingsPage />
-                  </Suspense>
-                }
+                element={page(<CategorySettingsPage />, SettingsContentLoader)}
               />
             </Route>
             <Route
               path={instance ? '/admin/*' : '/admin'}
-              element={
-                instance ? (
-                  <ServerAdmin />
-                ) : (
-                  <Suspense fallback={<AdminPageLoader />}>
-                    <AdminPage />
-                  </Suspense>
-                )
-              }
+              element={instance ? <ServerAdmin /> : page(<AdminPage />, AdminPageLoader)}
             />
-            <Route
-              path="/mp4-debug"
-              element={
-                <Suspense fallback={<Mp4DebugPageLoader />}>
-                  <Mp4DebugPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/nostr-handler"
-              element={
-                <Suspense fallback={null}>
-                  <NostrHandlerPage />
-                </Suspense>
-              }
-            />
+            <Route path="/mp4-debug" element={page(<Mp4DebugPage />, Mp4DebugPageLoader)} />
+            <Route path="/nostr-handler" element={page(<NostrHandlerPage />, null)} />
             {/* NIP-89 handler URL `https://nostu.be/<nip19>`: redirects by kind. Static routes win. */}
-            <Route
-              path="/:nip19"
-              element={
-                <Suspense fallback={null}>
-                  <NostrHandlerPage />
-                </Suspense>
-              }
-            />
+            <Route path="/:nip19" element={page(<NostrHandlerPage />, null)} />
           </Route>
           <Route
             path="/desktop/player/:nevent"
-            element={
-              <Suspense fallback={<VideoPageLoader />}>
-                <DesktopPlayerPage />
-              </Suspense>
-            }
+            element={page(<DesktopPlayerPage />, VideoPageLoader)}
           />
-          <Route
-            path="/desktop/auth"
-            element={
-              <Suspense fallback={<PageLoader />}>
-                <DesktopAuthPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/short/:nevent"
-            element={
-              <Suspense fallback={<ShortsVideoPageLoader />}>
-                <ShortsVideoPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="*"
-            element={
-              <Suspense fallback={<NotFoundLoader />}>
-                <NotFound />
-              </Suspense>
-            }
-          />
+          <Route path="/desktop/auth" element={page(<DesktopAuthPage />)} />
+          <Route path="/short/:nevent" element={page(<ShortsVideoPage />, ShortsVideoPageLoader)} />
+          <Route path="*" element={page(<NotFound />, NotFoundLoader)} />
         </Routes>
       </RelayBrowsingProvider>
     </BrowserRouter>

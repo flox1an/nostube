@@ -6,6 +6,7 @@ import { isDeletedByEvent } from '@nostube/core/deletions'
 import { processEvents, getPublishDate, type VideoEvent } from '@nostube/core/video-event'
 import { useSelectedPreset } from './useSelectedPreset'
 import { useReportedPubkeys } from './useReportedPubkeys'
+import { useVideoProcessOptions } from './useVideoProcessOptions'
 import type { NostrEvent } from 'nostr-tools'
 import type { Filter } from 'nostr-tools/filter'
 import { insertEventIntoDescendingList } from 'nostr-tools/utils'
@@ -52,6 +53,7 @@ export function useCategoryVideos({
   const eventStore = useEventStore()
   const { presetContent } = useSelectedPreset()
   const blockedPubkeys = useReportedPubkeys()
+  const processOptions = useVideoProcessOptions(config, presetContent, blockedPubkeys)
 
   const [loading, setLoading] = useState(true)
   const [hasLoaded, setHasLoaded] = useState(false)
@@ -78,6 +80,29 @@ export function useCategoryVideos({
     [eventStore]
   )
 
+  const ingest = useCallback(
+    (event: NostrEvent) => {
+      if (event.kind === 5) {
+        if (directMode) {
+          setDirectEvents(prev => prev.filter(existing => !isDeletedByEvent(event, existing)))
+        } else {
+          eventStore.add(event)
+        }
+        return false
+      }
+
+      if (directMode) {
+        if (hasAcceptedEvent(event)) {
+          setDirectEvents(prev => Array.from(insertEventIntoDescendingList(prev, event)))
+        }
+      } else {
+        eventStore.add(event)
+      }
+      return true
+    },
+    [directMode, eventStore, hasAcceptedEvent]
+  )
+
   // Build filter for EventStore subscription
   const filters = useMemo((): Filter | null => {
     if (normalizedTags.length === 0) return null
@@ -100,25 +125,9 @@ export function useCategoryVideos({
   // Sort by publish date descending (newest first), fallback to created_at
   const videos = useMemo(() => {
     const eventList = events ?? []
-    const processed = processEvents(eventList, relays, {
-      blockPubkeys: blockedPubkeys,
-      blossomServers: config.blossomServers,
-      nsfwPubkeys: presetContent.nsfwPubkeys,
-      reportedEventIds: config.reportedEventIds,
-      includeYouTube: config.showYouTubeContent ?? true,
-      includeAudio: config.showAudioContent ?? true,
-    })
+    const processed = processEvents(eventList, relays, processOptions)
     return processed.sort((a, b) => getPublishDate(b) - getPublishDate(a))
-  }, [
-    events,
-    relays,
-    blockedPubkeys,
-    config.blossomServers,
-    presetContent.nsfwPubkeys,
-    config.reportedEventIds,
-    config.showYouTubeContent,
-    config.showAudioContent,
-  ])
+  }, [events, relays, processOptions])
 
   // Reset state when tags or relays change to trigger reload
   useEffect(() => {
@@ -154,23 +163,7 @@ export function useCategoryVideos({
     let eventCount = 0
     const subscription = loader().subscribe({
       next: (event: NostrEvent) => {
-        if (event.kind === 5) {
-          if (directMode) {
-            setDirectEvents(prev => prev.filter(existing => !isDeletedByEvent(event, existing)))
-          } else {
-            eventStore.add(event)
-          }
-          return
-        }
-
-        if (directMode) {
-          if (hasAcceptedEvent(event)) {
-            setDirectEvents(prev => Array.from(insertEventIntoDescendingList(prev, event)))
-          }
-        } else {
-          eventStore.add(event)
-        }
-        eventCount++
+        if (ingest(event)) eventCount++
       },
       complete: () => {
         setLoading(false)
@@ -190,7 +183,7 @@ export function useCategoryVideos({
     return () => {
       subscription.unsubscribe()
     }
-  }, [filters, relays, eventStore, hasLoaded, limit, normalizedTags, directMode, hasAcceptedEvent])
+  }, [filters, relays, hasLoaded, limit, normalizedTags, directMode, ingest])
 
   // Cleanup loadMore subscription on unmount
   useEffect(() => {
@@ -214,23 +207,7 @@ export function useCategoryVideos({
     let eventCount = 0
     loadMoreSubscriptionRef.current = loaderRef.current().subscribe({
       next: (event: NostrEvent) => {
-        if (event.kind === 5) {
-          if (directMode) {
-            setDirectEvents(prev => prev.filter(existing => !isDeletedByEvent(event, existing)))
-          } else {
-            eventStore.add(event)
-          }
-          return
-        }
-
-        if (directMode) {
-          if (hasAcceptedEvent(event)) {
-            setDirectEvents(prev => Array.from(insertEventIntoDescendingList(prev, event)))
-          }
-        } else {
-          eventStore.add(event)
-        }
-        eventCount++
+        if (ingest(event)) eventCount++
       },
       complete: () => {
         setLoading(false)
@@ -243,7 +220,7 @@ export function useCategoryVideos({
         setLoading(false)
       },
     })
-  }, [loading, exhausted, videos.length, directMode, eventStore, hasAcceptedEvent])
+  }, [loading, exhausted, videos.length, ingest])
 
   return {
     videos,

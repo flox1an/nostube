@@ -26,7 +26,6 @@ import {
   DropdownMenuTrigger,
 } from '@nostube/widgets/components/dropdown-menu'
 import { useIsMobile } from '@nostube/widgets/hooks/useIsMobile'
-import { formatDistance } from 'date-fns/formatDistance'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type VideoEvent,
@@ -61,7 +60,7 @@ import { buildProfileUrl } from '@/lib/nprofile'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { VideoComments } from '@/components/comments'
 import { presetRelays } from '@/constants/relays'
-import { getDateLocale } from '@/lib/date-locale'
+import { formatAgo, getDateLocale } from '@/lib/date-locale'
 import { getOriginLink } from '@nostube/core/origin-utils'
 
 // Module-scope constant — avoids recreation on every render.
@@ -338,11 +337,7 @@ export const ShortVideoOverlay = memo(
                 {authorName}
               </Link>
               <span className="shrink-0 text-sm text-white/70">
-                ·{' '}
-                {formatDistance(new Date(getPublishDate(video) * 1000), new Date(), {
-                  addSuffix: true,
-                  locale: dateLocale,
-                })}
+                · {formatAgo(getPublishDate(video), dateLocale)}
               </span>
             </div>
 

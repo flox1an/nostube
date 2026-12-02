@@ -2,7 +2,7 @@ import { useMemo, useEffect } from 'react'
 import { useEventStore, use$, useEventModel } from 'applesauce-react/hooks'
 import { ReactionsModel } from 'applesauce-common/models'
 import { getSeenRelays } from 'applesauce-core/helpers/relays'
-import { getInvoiceAmount } from '@nostube/core/zap-utils'
+import { getSatoshisAmountFromBolt11 as getInvoiceAmount } from 'nostr-tools/nip57'
 import { useAppContext } from '@/hooks/useAppContext'
 import { loadInteractions } from '@/nostr/interaction-loader'
 import { combineRelays } from '@/lib/utils'
@@ -244,19 +244,12 @@ export function useEventStats({
 
   // Merge and deduplicate zaps from both queries
   const zaps = useMemo(() => {
-    const byId = zapsByEventId || []
-    const byAddress = zapsByAddress || []
     const seen = new Set<string>()
-    const merged: NostrEvent[] = []
-
-    for (const zap of [...byId, ...byAddress]) {
-      if (!seen.has(zap.id)) {
-        seen.add(zap.id)
-        merged.push(zap)
-      }
-    }
-
-    return merged
+    return [...(zapsByEventId || []), ...(zapsByAddress || [])].filter(zap => {
+      if (seen.has(zap.id)) return false
+      seen.add(zap.id)
+      return true
+    })
   }, [zapsByEventId, zapsByAddress])
 
   // Calculate zap totals

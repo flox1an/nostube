@@ -55,21 +55,6 @@ export function normalizeRelayUrl(url: string): string {
 }
 
 /**
- * Takes a string[][] of relays sets and normalizes the url and return a unique list of relays
- */
-export function mergeRelays(relaySets: string[][]): string[] {
-  const normalizedRelays = new Set<string>()
-
-  for (const set of relaySets) {
-    for (const relayUrl of set) {
-      normalizedRelays.add(normalizeRelayUrl(relayUrl))
-    }
-  }
-
-  return Array.from(normalizedRelays)
-}
-
-/**
  * Combines multiple relay arrays with normalization and deduplication.
  * First arrays have priority (will appear first in the result).
  * URLs are normalized (trailing slashes removed, wss:// ensured) before deduplication.
@@ -91,19 +76,6 @@ export function combineRelays(relayArrays: string[][]): string[] {
   return result
 }
 
-export function formatFileSize(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB']
-  let size = bytes
-  let unitIndex = 0
-
-  while (size >= 1024 && unitIndex < units.length - 1) {
-    size /= 1024
-    unitIndex++
-  }
-
-  return `${size.toFixed(1)} ${units[unitIndex]}`
-}
-
 export function nowInSecs() {
   return Math.floor(Date.now() / 1000)
 }
@@ -117,32 +89,11 @@ export function buildAdvancedMimeType(
   videoCodec?: string,
   audioCodec?: string
 ): string {
-  // Handle undefined/null baseMimetype
   const mimeType = baseMimetype || 'video/mp4'
-
-  // If baseMimetype already contains a codecs parameter, return as is
-  if (/codecs\s*=/.test(mimeType)) {
-    return mimeType
-  }
-
-  const codecs: string[] = []
-
-  if (videoCodec) {
-    codecs.push(videoCodec)
-  }
-  if (audioCodec) {
-    codecs.push(audioCodec)
-  }
-
-  if (codecs.length === 0) {
-    // Remove any trailing semicolons or whitespace
-    return mimeType.replace(/;\s*$/, '').trim()
-  }
-
-  const codecParam = `codecs="${codecs.join(',')}"`
-  // Ensure no trailing semicolon before appending
-  const cleanBase = mimeType.replace(/;\s*$/, '').trim()
-  return `${cleanBase}; ${codecParam}`
+  if (/codecs\s*=/.test(mimeType)) return mimeType
+  const clean = mimeType.replace(/;\s*$/, '').trim()
+  const codecs = [videoCodec, audioCodec].filter(Boolean)
+  return codecs.length ? `${clean}; codecs="${codecs.join(',')}"` : clean
 }
 
 /**
@@ -167,24 +118,14 @@ export function getLanguageLabel(lang: string): string {
   if (!entry) return lang
   let label = entry.name
   if (region) {
-    // Try to get region name (e.g. 'US' => 'United States')
-    // Use Intl.DisplayNames if available
+    const code = region.toUpperCase()
+    let regionName = code
     try {
-      if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
-        const regionName = new Intl.DisplayNames(['en'], { type: 'region' }).of(
-          region.toUpperCase()
-        )
-        if (regionName && regionName !== region.toUpperCase()) {
-          label += ` (${regionName})`
-        } else {
-          label += ` (${region.toUpperCase()})`
-        }
-      } else {
-        label += ` (${region.toUpperCase()})`
-      }
+      regionName = new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code
     } catch {
-      label += ` (${region.toUpperCase()})`
+      // Fall back to the region code when DisplayNames is unavailable or rejects it.
     }
+    label += ` (${regionName})`
   }
   return label
 }
@@ -235,28 +176,4 @@ function bigIntHash(str: string): string {
 export function hashObjectBigInt(obj: object): string {
   const json = JSON.stringify(obj, Object.keys(obj).sort())
   return bigIntHash(json)
-}
-
-export function isVideoUrl(url: string) {
-  return (
-    url.endsWith('.mp4') ||
-    url.endsWith('.webm') ||
-    url.endsWith('.mov') ||
-    url.endsWith('.avi') ||
-    url.endsWith('.mkv') ||
-    url.endsWith('.flv') ||
-    url.endsWith('.wmv') ||
-    url.endsWith('.m4v') ||
-    url.endsWith('.m4a') ||
-    url.endsWith('.m4b') ||
-    url.endsWith('.m4p') ||
-    url.endsWith('.m4v') ||
-    url.endsWith('.m4a') ||
-    url.endsWith('.m4b') ||
-    url.endsWith('.m4p') ||
-    url.endsWith('.m4v') ||
-    url.endsWith('.m4a') ||
-    url.endsWith('.m4b') ||
-    url.endsWith('.m4p')
-  )
 }

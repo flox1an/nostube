@@ -72,6 +72,10 @@ const MAX_QUERIES: usize = 32;
 /// reads cannot hold a query (and its thread and read snapshot) forever.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
+pub(crate) fn now() -> i64 {
+    Timestamp::now().as_secs() as i64
+}
+
 /// Schema v1 (`PRAGMA user_version`): upstream's `event` + `tag` tables minus NIP-05,
 /// NIP-26, accounts and invoices. `d_tag` holds the identifier of addressable events
 /// (`""` when the tag is missing), so keep-newest needs no tag join.
@@ -272,6 +276,13 @@ impl Inner {
         }
     }
 
+    fn read<T>(&self, f: impl FnOnce(&Connection) -> T) -> rusqlite::Result<T> {
+        let conn = self.reader()?;
+        let result = f(&conn);
+        self.release(conn);
+        Ok(result)
+    }
+
     fn release(&self, conn: Connection) {
         let mut idle = self.readers.lock();
         if idle.len() < IDLE_READERS {
@@ -361,7 +372,7 @@ impl Relay {
                      AND NOT EXISTS (SELECT 1 FROM visitor_event v WHERE v.event_hash = e.event_hash)
                      AND NOT EXISTS (SELECT 1 FROM outbox_explicit x WHERE x.event_id = lower(hex(e.event_hash)))",
                 )?;
-                let now = Timestamp::now().as_secs() as i64;
+                let now = now();
                 for author in &cfg.writers {
                     let ids = current
                         .query_map(params![author.as_bytes().as_slice(), now], |r| {
@@ -481,7 +492,7 @@ impl Relay {
                 Ok(c) => c,
                 Err(e) => return tracing::warn!("relay: opening read connection: {e}"),
             };
-            let now = Timestamp::now().as_secs() as i64;
+            let now = now();
             if let Err(e) = run_query(&conn, &filters, now, |content| {
                 tx.blocking_send(format!("{prefix}{content}]")).is_ok()
             }) {
@@ -497,19 +508,13 @@ impl Relay {
     pub async fn stored(&self, filter: Filter) -> Result<Vec<Event>, BoxError> {
         let inner = self.0.clone();
         tokio::task::spawn_blocking(move || -> Result<Vec<Event>, BoxError> {
-            let conn = inner.reader()?;
             let mut events = Vec::new();
-            let result = run_query(
-                &conn,
-                &[filter],
-                Timestamp::now().as_secs() as i64,
-                |json| {
+            inner.read(|conn| {
+                run_query(conn, &[filter], now(), |json| {
                     events.extend(Event::from_json(json).ok());
                     true
-                },
-            );
-            inner.release(conn);
-            result?;
+                })
+            })??;
             Ok(events)
         })
         .await?
@@ -524,9 +529,7 @@ impl Relay {
     pub async fn stats(&self) -> Result<RelayStats, BoxError> {
         let inner = self.0.clone();
         tokio::task::spawn_blocking(move || -> Result<RelayStats, BoxError> {
-            let conn = inner.reader()?;
-            let by_kind = count_by_kind(&conn, Timestamp::now().as_secs() as i64);
-            inner.release(conn);
+            let by_kind = inner.read(|conn| count_by_kind(conn, now()))?;
             let mut wal = inner.path.clone().into_os_string();
             wal.push("-wal");
             let wal = match std::fs::metadata(wal) {
@@ -573,7 +576,7 @@ impl Relay {
             if !named {
                 return Ok(());
             }
-            let day = Timestamp::now().as_secs() as i64 / 86_400;
+            let day = now() / 86_400;
             conn.execute(
                 "INSERT INTO blob_view (hash, day, plays) VALUES (?, ?, 1) \
                  ON CONFLICT (hash, day) DO UPDATE SET plays = plays + 1",
@@ -591,29 +594,29 @@ impl Relay {
     pub async fn plays(&self, days: u16) -> Result<BTreeMap<String, u64>, BoxError> {
         let inner = self.0.clone();
         tokio::task::spawn_blocking(move || -> Result<BTreeMap<String, u64>, BoxError> {
-            let since = Timestamp::now().as_secs() as i64 / 86_400 - i64::from(days);
-            let conn = inner.reader()?;
-            let mut out = BTreeMap::new();
-            {
-                let mut stmt = conn.prepare(
-                    "SELECT m.event_hash, SUM(v.plays) FROM blob_view v \
+            let since = now() / 86_400 - i64::from(days);
+            inner
+                .read(|conn| -> rusqlite::Result<_> {
+                    let mut out = BTreeMap::new();
+                    let mut stmt = conn.prepare(
+                        "SELECT m.event_hash, SUM(v.plays) FROM blob_view v \
                      JOIN media_ref m ON m.hash = v.hash \
                      JOIN event e ON e.event_hash = m.event_hash \
                      WHERE v.day >= ? AND e.kind IN (21, 22, 34235, 34236) GROUP BY m.event_hash",
-                )?;
-                let rows = stmt.query_map([since], |row| {
-                    Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, i64>(1)?))
-                })?;
-                for row in rows {
-                    let (bytes, plays) = row?;
-                    let Ok(id) = EventId::from_slice(&bytes) else {
-                        continue;
-                    };
-                    out.insert(id.to_hex(), plays.max(0) as u64);
-                }
-            }
-            inner.release(conn);
-            Ok(out)
+                    )?;
+                    let rows = stmt.query_map([since], |row| {
+                        Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, i64>(1)?))
+                    })?;
+                    for row in rows {
+                        let (bytes, plays) = row?;
+                        let Ok(id) = EventId::from_slice(&bytes) else {
+                            continue;
+                        };
+                        out.insert(id.to_hex(), plays.max(0) as u64);
+                    }
+                    Ok(out)
+                })?
+                .map_err(Into::into)
         })
         .await?
     }
@@ -701,15 +704,12 @@ impl Relay {
             };
             let (inner, id) = (self.0.clone(), ev.id);
             let hit = tokio::task::spawn_blocking(move || -> rusqlite::Result<bool> {
-                let conn = inner.reader()?;
-                let hit = conn.query_row(
+                inner.read(|conn| conn.query_row(
                     "SELECT EXISTS (SELECT 1 FROM event e JOIN event_search ON event_search.rowid = e.id \
                      WHERE e.event_hash = ? AND event_search MATCH ?)",
                     params![id.as_bytes().as_slice(), query],
                     |r| r.get(0),
-                );
-                inner.release(conn);
-                hit
+                ))?
             })
             .await;
             match hit {
@@ -780,10 +780,7 @@ fn visitor_scope(ev: &Event) -> Option<VisitorScope> {
 /// All tags of `ev` as string vectors. Parsed from the event's canonical JSON so the policy
 /// does not depend on how the nostr crate models uppercase NIP-22 tags (`A`/`E`/`K`/`P`).
 fn tag_list(ev: &Event) -> Vec<Vec<String>> {
-    serde_json::from_str::<serde_json::Value>(&ev.as_json())
-        .ok()
-        .and_then(|v| serde_json::from_value(v.get("tags").cloned().unwrap_or_default()).ok())
-        .unwrap_or_default()
+    stored_tags(&ev.as_json())
 }
 
 /// All tags of a stored event's JSON (same shape as [`tag_list`]).
@@ -1846,7 +1843,7 @@ async fn purge_expired(relay: Weak<Inner>) {
         let Some(inner) = relay.upgrade() else { return };
         let purged = tokio::task::spawn_blocking(move || -> rusqlite::Result<()> {
             let conn = inner.writer.lock();
-            let now = Timestamp::now().as_secs() as i64;
+            let now = now();
             conn.execute("DELETE FROM event WHERE expires_at < ?", [now])?;
             conn.execute(
                 "DELETE FROM blob_view WHERE day < ?",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppContext, useVideoHistory } from '@/hooks'
 import { useSelectedPreset } from '@/hooks/useSelectedPreset'
@@ -11,7 +11,7 @@ import {
   type VideoEvent,
 } from '@nostube/core/video-event'
 import { Button } from '@nostube/widgets/components/button'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { Trash2 } from 'lucide-react'
 import {
   AlertDialog,
@@ -65,12 +65,7 @@ export function HistoryPage() {
   ])
 
   // Update document title
-  useEffect(() => {
-    document.title = pageTitle(`${t('pages.history.title')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('pages.history.title')}`)
 
   const handleClearHistory = () => {
     setIsClearing(true)

@@ -7,9 +7,10 @@ import { use$, useAccountManager, useActiveAccount, useEventStore } from 'apples
 import { isAddressableKind, type VideoEvent } from '@nostube/core/video-event'
 import { useNostubeHost } from '@nostube/widgets/host'
 import { Button } from '@nostube/widgets/components/button'
-import { PublishRelaysError, signAndPublish } from '@nostube/widgets/publish-relays'
+import { signAndPublish } from '@nostube/widgets/publish-relays'
 import { SiteAuthDialog } from './AuthArea'
 import type { IAccount } from 'applesauce-accounts'
+import { relayRefusals, signDraft } from './sign-draft'
 
 type LikeTarget = Pick<VideoEvent, 'id' | 'kind' | 'pubkey' | 'identifier'>
 
@@ -118,32 +119,19 @@ export function SiteLikes({ video, relays }: { video: VideoEvent; relays: string
     setPending(likeKey)
     setFailure(null)
     try {
-      const signer = visitor.signer
       // Liking again after no relay confirmed re-sends the same signed like; a later status
       // retry still lands it in the store (and so in the count).
       await signAndPublish({
         key: likeKey,
-        sign: async () =>
-          (await signer.signEvent({
-            kind: 7,
-            content: '+',
-            tags: [...buildLikeTags(video), ['client', 'nostube']],
-            created_at: Math.floor(Date.now() / 1000),
-          })) as unknown as NostrEvent,
+        sign: () =>
+          signDraft(visitor.signer, { kind: 7, content: '+', tags: buildLikeTags(video) }),
         pool,
         relays,
         label: t('site.reactions.liking'),
         onConfirmed: event => eventStore.add(event),
       }).catch((err: unknown) => {
         // Only a relay's OK(true) counts; no relay, a refusal or a timeout leaves it retryable.
-        if (!(err instanceof PublishRelaysError)) throw err
-        throw new Error(
-          err.responses.length
-            ? err.responses
-                .map(r => `${r.from}: ${r.message || t('site.reactions.refused')}`)
-                .join('; ')
-            : t('site.reactions.noRelays')
-        )
+        relayRefusals(err, t('site.reactions.refused'), t('site.reactions.noRelays'))
       })
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err)

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -47,7 +47,7 @@ import {
 import { buildProfileUrlFromPubkey } from '@/lib/nprofile'
 import { usePlaylistDetails, useProfile, useCurrentUser, usePlaylists } from '@/hooks'
 import { type VideoEvent, getPublishDate } from '@nostube/core/video-event'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 type SortOrder = 'playlist' | 'published_at' | 'created_at'
 
@@ -259,16 +259,7 @@ export default function SinglePlaylistPage() {
     [playlistIdentifier, removeVideo]
   )
 
-  useEffect(() => {
-    if (playlistTitle) {
-      document.title = pageTitle(`${playlistTitle}`)
-    } else {
-      document.title = appTitle()
-    }
-    return () => {
-      document.title = appTitle()
-    }
-  }, [playlistTitle])
+  usePageTitle(playlistTitle ? `${playlistTitle}` : undefined)
 
   if (isLoadingPlaylist) {
     return (

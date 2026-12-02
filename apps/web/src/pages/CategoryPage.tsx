@@ -6,13 +6,13 @@ import { useReadRelays } from '@/hooks'
 import { useRelayBrowsing } from '@/contexts/RelayBrowsingContext'
 import { RelayBrowseStatus } from '@/components/RelayBrowseStatus'
 import { useCategoryVideos } from '@/hooks/useCategoryVideos'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { getKindsForType } from '@nostube/core/video-types'
 import { getCategoryBySlug } from '@/lib/tag-categories'
 import { useTranslation } from 'react-i18next'
 import { useTrustFilter } from '@/hooks/useTrustFilter'
 import { FeedEmptyAction, MobileFeedFilterPopover } from '@/components/FeedFilterMenu'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function CategoryPage() {
   const { t } = useTranslation()
@@ -49,16 +49,7 @@ export function CategoryPage() {
   } = useTrustFilter(videos)
 
   // Update document title
-  useEffect(() => {
-    if (category) {
-      document.title = pageTitle(`${category.name}`)
-    } else {
-      document.title = appTitle()
-    }
-    return () => {
-      document.title = appTitle()
-    }
-  }, [category])
+  usePageTitle(category ? `${category.name}` : undefined)
 
   // Show error if category not found
   if (categorySlug && !category) {

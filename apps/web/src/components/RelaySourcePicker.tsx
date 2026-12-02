@@ -41,7 +41,7 @@ import {
 } from '@/components/ui/command'
 import { useAppContext } from '@/hooks/useAppContext'
 import { useRelayBrowsing } from '@/contexts/RelayBrowsingContext'
-import { genUserName } from '@/lib/genUserName'
+import { genUserName } from '@nostube/core/gen-user-name'
 import { cn } from '@/lib/utils'
 import { decodeRelaySet, relaySource, sourceKey, type BrowseSource } from '@/lib/relay-browsing'
 

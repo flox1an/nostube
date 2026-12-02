@@ -11,12 +11,7 @@ export async function loadSourceForContribution(
   onProgress: (loaded: number, total: number | undefined) => void,
   signal: AbortSignal
 ): Promise<{ file: File; meta: TranscodeSourceMeta }> {
-  const seen = new Set<string>()
-  const candidates = [variant.url, ...variant.fallbackUrls].filter(u => {
-    if (!u || seen.has(u)) return false
-    seen.add(u)
-    return true
-  })
+  const candidates = [...new Set([variant.url, ...variant.fallbackUrls].filter(Boolean))]
 
   let lastError: unknown = new Error('No candidate URLs')
 

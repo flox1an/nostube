@@ -3,6 +3,7 @@ import { lastValueFrom, toArray } from 'rxjs'
 import type { BlossomServer } from '@nostube/core'
 import type { NostubeClient } from '@nostube/core/client'
 import type { InstanceConfig } from '@nostube/core/instance-config'
+import { newestEvent } from '@nostube/core/pin-list'
 
 /**
  * The creator's own Blossom server list (kind 10063, BUD-03). The player asks these servers for
@@ -23,7 +24,7 @@ export function useCreatorBlossomServers(
     ])
     lastValueFrom(request.pipe(toArray()), { defaultValue: [] })
       .then(events => {
-        const newest = [...events].sort((a, b) => b.created_at - a.created_at)[0]
+        const newest = newestEvent(events)
         if (cancelled || !newest) return
         const urls = newest.tags
           .filter(tag => tag[0] === 'server' && /^https?:\/\//.test(tag[1] ?? ''))

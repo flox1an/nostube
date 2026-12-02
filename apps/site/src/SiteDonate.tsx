@@ -6,6 +6,7 @@ import { verifyEvent, type NostrEvent } from 'nostr-tools'
 import { QRCodeSVG } from 'qrcode.react'
 import { HandHeart, Zap } from 'lucide-react'
 import { instanceRelays, type InstanceConfig } from '@nostube/core/instance-config'
+import { newestEvent } from '@nostube/core/pin-list'
 import { useNostubeHost } from '@nostube/widgets/host'
 import { useProfile } from '@nostube/widgets/hooks/useProfile'
 import { Button } from '@nostube/widgets/components/button'
@@ -43,9 +44,11 @@ function usePaymentTargets(pubkey: string, relays: string[]): PaymentTarget[] {
     lastValueFrom(request.pipe(toArray()), { defaultValue: [] as NostrEvent[] })
       .then(events => {
         // A relay could hand out someone else's addresses: only the creator's signature counts.
-        const newest = events
-          .filter(e => e.pubkey === pubkey && e.kind === PAYMENT_TARGETS_KIND && verifyEvent(e))
-          .sort((a, b) => b.created_at - a.created_at)[0]
+        const newest = newestEvent(
+          events.filter(
+            e => e.pubkey === pubkey && e.kind === PAYMENT_TARGETS_KIND && verifyEvent(e)
+          )
+        )
         if (!cancelled) setLoaded({ pubkey, targets: newest ? paymentTargets(newest) : [] })
       })
       .catch(() => {})

@@ -22,7 +22,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useAppContext } from '@/hooks'
 import { useContributeVariant } from '@/hooks/useContributeVariant'
 import { isBlossomServerBlocked } from '@nostube/core/blossom-url'
-import { deriveServerName, uploadServerUrls } from '@/lib/blossom-servers'
+import { deriveServerName, uploadServerUrls, withHttpsScheme } from '@/lib/blossom-servers'
 import {
   availableResolutions,
   defaultContributeResolutions,
@@ -32,15 +32,6 @@ import {
   type TranscodeSourceMeta,
 } from '@nostube/core/video-transcode'
 import { isMp4VideoVariant, type VideoEvent, type VideoVariant } from '@nostube/core/video-event'
-
-function normalizeServerUrl(url: string): string {
-  const trimmed = url.trim()
-  if (!trimmed) return trimmed
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-  return `https://${trimmed}`
-}
 
 interface ContributeVariantDialogProps {
   open: boolean
@@ -195,7 +186,7 @@ export function ContributeVariantDialog({
   const handleAddServer = () => {
     const raw = newServerUrl.trim()
     if (!raw) return
-    const normalized = normalizeServerUrl(raw)
+    const normalized = withHttpsScheme(raw)
     if (isBlossomServerBlocked(normalized)) {
       setAddServerError(t('video.contribute.addServerBlocked'))
       return

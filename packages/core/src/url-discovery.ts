@@ -153,14 +153,6 @@ function sortByTimestamp(urls: DiscoveredUrl[]): DiscoveredUrl[] {
 }
 
 /**
- * Discover URLs for multiple files in parallel
- * Useful for batch processing (e.g., playlist preloading)
- */
-export async function discoverUrlsBatch(options: DiscoveryOptions[]): Promise<DiscoveredUrl[][]> {
-  return Promise.all(options.map(discoverUrls))
-}
-
-/**
  * Cache for discovered URLs to avoid repeated relay queries
  * Key: sha256 hash, Value: { urls, timestamp }
  */
@@ -195,25 +187,4 @@ export async function discoverUrlsWithCache(options: DiscoveryOptions): Promise<
   }
 
   return urls
-}
-
-/**
- * Clear the discovery cache
- */
-export function clearDiscoveryCache(): void {
-  discoveryCache.clear()
-}
-
-/**
- * Get cache statistics
- */
-export function getDiscoveryCacheStats() {
-  return {
-    size: discoveryCache.size,
-    entries: Array.from(discoveryCache.entries()).map(([key, value]) => ({
-      sha256: key,
-      urlCount: value.urls.length,
-      age: Date.now() - value.timestamp,
-    })),
-  }
 }

@@ -9,7 +9,7 @@ import { videoTypeLoader } from '@/nostr/loaders'
 import { useReadRelays, useContinueWatching, useSubscriptionsVideos } from '@/hooks'
 import { useRelayBrowsing } from '@/contexts/RelayBrowsingContext'
 import { RelayBrowseStatus } from '@/components/RelayBrowseStatus'
-import { useMemo, useEffect, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { applyDailyGrouping } from '@/lib/daily-grouping'
 import { useGroupPerDay } from '@/hooks/useGroupPerDay'
@@ -18,7 +18,7 @@ import { FeedEmptyAction, MobileFeedFilterPopover } from '@/components/FeedFilte
 import type { VideoEvent } from '@nostube/core/video-event'
 import { useTrustFilter } from '@/hooks/useTrustFilter'
 import { getKindsForType } from '@nostube/core/video-types'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 /** Compact horizontal shelf of videos with a heading and "View all" link. Hidden when empty. */
 function HomeShelf({
@@ -67,12 +67,7 @@ function HomeShelf({
 export function HomePage() {
   const { t } = useTranslation()
   const { source, selectSource } = useRelayBrowsing()
-  useEffect(() => {
-    document.title = pageTitle(`${t('navigation.home')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('navigation.home')}`)
   const relays = useReadRelays()
 
   const effectiveRelays = source?.relays ?? relays

@@ -13,7 +13,7 @@ const HORIZONTAL_GRID =
 const VERTICAL_GRID =
   'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7'
 
-function FeedContextSkeleton() {
+export function FeedContextSkeleton() {
   return (
     <div className="mb-2 flex h-11 items-center gap-4 px-4">
       <Skeleton className="h-5 w-28" />
@@ -22,7 +22,7 @@ function FeedContextSkeleton() {
   )
 }
 
-function HorizontalVideoGridSkeleton({ count = 24 }: { count?: number }) {
+export function HorizontalVideoGridSkeleton({ count = 24 }: { count?: number }) {
   return (
     <div className={HORIZONTAL_GRID}>
       {Array.from({ length: count }).map((_, i) => (
@@ -297,4 +297,59 @@ export function ShortsVideoPageLoader() {
 /** `*` — NotFound renders instantly; the fallback just holds the viewport. */
 export function NotFoundLoader() {
   return <div className="min-h-screen" />
+}
+
+export function VideoPageLoader() {
+  return (
+    <div className="max-w-560 mx-auto sm:py-4 pb-8 md:px-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_384px] 2xl:grid-cols-[1fr_512px] gap-0 lg:gap-4">
+        {/* Left column: video + info */}
+        <div className="flex flex-col">
+          <Skeleton className="w-full aspect-video" />
+          <div className="p-2 md:p-0 mt-3 space-y-3">
+            <Skeleton className="h-7 w-3/4" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-10 w-10 rounded-full" />
+              <Skeleton className="h-5 w-32" />
+            </div>
+          </div>
+        </div>
+        {/* Right column: sidebar */}
+        <div className="w-full p-2 md:p-0 space-y-3 mt-4 lg:mt-0">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex gap-2">
+              <Skeleton className="w-40 2xl:w-56 aspect-video rounded-2xl shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function SettingsMenuLoader() {
+  return (
+    <div className="container mx-auto py-8 max-w-2xl px-4">
+      <Skeleton className="h-9 w-32 mb-6" />
+      <div className="space-y-1">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <Skeleton key={i} className="h-12 w-full rounded-lg" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function SettingsContentLoader() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-5 w-3/4" />
+      <Skeleton className="h-32 w-full rounded-lg" />
+      <Skeleton className="h-32 w-full rounded-lg" />
+    </div>
+  )
 }

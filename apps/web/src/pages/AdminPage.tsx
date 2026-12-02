@@ -20,7 +20,7 @@ import {
   CardTitle,
 } from '@nostube/widgets/components/card'
 import { normalizeRelayUrl } from '@/lib/utils'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 function RelayListEditor({
   value,
@@ -253,12 +253,7 @@ export function AdminPage() {
   }, [preset])
 
   // Update document title
-  useEffect(() => {
-    document.title = pageTitle('Admin - Manage Preset')
-    return () => {
-      document.title = appTitle()
-    }
-  }, [])
+  usePageTitle('Admin - Manage Preset')
 
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault()

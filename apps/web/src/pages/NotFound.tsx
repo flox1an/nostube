@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -8,12 +8,9 @@ const NotFound = ({ hint }: { hint?: string }) => {
   const { t } = useTranslation()
   const location = useLocation()
 
+  usePageTitle(`${t('pages.notFound.title')}`)
   useEffect(() => {
-    document.title = pageTitle(`${t('pages.notFound.title')}`)
     console.error('404 Error: User attempted to access non-existent route:', location.pathname)
-    return () => {
-      document.title = appTitle()
-    }
   }, [location.pathname, t])
 
   return (

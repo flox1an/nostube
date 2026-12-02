@@ -33,10 +33,9 @@ function getUploadNotificationStorage(): UploadNotificationStorage {
   }
 }
 
-function saveUploadNotificationStorage(storage: UploadNotificationStorage): void {
+function saveUploadNotifications(notifications: UploadNotification[]): void {
   try {
-    storage.lastUpdated = Date.now()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(storage))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ notifications, lastUpdated: Date.now() }))
   } catch (error) {
     console.error('[useUploadNotifications] Failed to save storage:', error)
   }
@@ -47,14 +46,12 @@ function cleanupOldNotifications(notifications: UploadNotification[]): UploadNot
 
   // Deduplicate by ID (keep first occurrence which is the newest due to prepending)
   const seen = new Set<string>()
-  const deduped = notifications.filter(n => {
-    if (seen.has(n.id)) return false
-    seen.add(n.id)
-    return true
-  })
-
-  return deduped
-    .filter(n => n.timestamp > sevenDaysAgo)
+  return notifications
+    .filter(n => {
+      if (seen.has(n.id)) return false
+      seen.add(n.id)
+      return n.timestamp > sevenDaysAgo
+    })
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 50) // Keep max 50 upload notifications
 }
@@ -127,7 +124,7 @@ export function useUploadNotifications() {
         const cleaned = cleanupOldNotifications(updated)
 
         // Save to localStorage
-        saveUploadNotificationStorage({ notifications: cleaned, lastUpdated: Date.now() })
+        saveUploadNotifications(cleaned)
 
         return cleaned
       })
@@ -143,7 +140,7 @@ export function useUploadNotifications() {
       const updated = prev.map(n => (n.id === notificationId ? { ...n, read: true } : n))
 
       // Save to localStorage
-      saveUploadNotificationStorage({ notifications: updated, lastUpdated: Date.now() })
+      saveUploadNotifications(updated)
 
       return updated
     })
@@ -155,7 +152,7 @@ export function useUploadNotifications() {
       const updated = prev.map(n => ({ ...n, read: true }))
 
       // Save to localStorage
-      saveUploadNotificationStorage({ notifications: updated, lastUpdated: Date.now() })
+      saveUploadNotifications(updated)
 
       return updated
     })
@@ -167,7 +164,7 @@ export function useUploadNotifications() {
       const updated = prev.filter(n => n.id !== notificationId)
 
       // Save to localStorage
-      saveUploadNotificationStorage({ notifications: updated, lastUpdated: Date.now() })
+      saveUploadNotifications(updated)
 
       return updated
     })
@@ -179,7 +176,7 @@ export function useUploadNotifications() {
       const updated = prev.filter(n => n.draftId !== draftId)
 
       // Save to localStorage
-      saveUploadNotificationStorage({ notifications: updated, lastUpdated: Date.now() })
+      saveUploadNotifications(updated)
 
       return updated
     })
@@ -188,7 +185,7 @@ export function useUploadNotifications() {
   // Clear all notifications
   const clearAll = useCallback(() => {
     setNotifications([])
-    saveUploadNotificationStorage({ notifications: [], lastUpdated: Date.now() })
+    saveUploadNotifications([])
   }, [])
 
   return {

@@ -4,7 +4,7 @@ import { of, type Subscription } from 'rxjs'
 import { switchMap, catchError, take } from 'rxjs/operators'
 import { logSubscriptionCreated, logSubscriptionClosed } from '@/lib/relay-debug'
 import type { NostrEvent } from 'nostr-tools'
-import { VideoPlayer } from '@/components/VideoPlayer'
+import { VideoPlayer } from '@nostube/widgets/player'
 import { YouTubePlayer } from '@/components/YouTubePlayer'
 import { VideoSuggestions } from '@/components/VideoSuggestions'
 import { AuthorLiveSuggestion } from '@/components/live/AuthorLiveSuggestion'
@@ -71,7 +71,7 @@ import { useTranslation } from 'react-i18next'
 import type { BlossomServerTag, NsfwFilter } from '@nostube/core'
 import { ContentSafetyGate, ContentSafetyRoute } from '@/components/ContentSafetyGate'
 import { getContentSafetyGate, getVideoPlayback } from '@nostube/core/content-safety'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 // Stable empty array to prevent infinite re-renders
 const EMPTY_URLS: string[] = []
@@ -531,16 +531,7 @@ function VideoPageContent() {
   const [contributeDialogOpen, setContributeDialogOpen] = useState(false)
 
   // Update document title
-  useEffect(() => {
-    if (displayTitle) {
-      document.title = pageTitle(displayTitle)
-    } else {
-      document.title = appTitle()
-    }
-    return () => {
-      document.title = appTitle()
-    }
-  }, [displayTitle])
+  usePageTitle(displayTitle ? displayTitle : undefined)
 
   // Scroll to top when navigating to a different video, not when relay data arrives
   useEffect(() => {

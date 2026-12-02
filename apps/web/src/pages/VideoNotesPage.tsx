@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import { RichTextContent } from '@/components/RichTextContent'
 import { PublishNoteDialog } from '@/components/PublishNoteDialog'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 const PAGE_SIZE = 20
 
@@ -276,12 +276,7 @@ export function VideoNotesPage() {
   const [selectedNote, setSelectedNote] = useState<VideoNote | null>(null)
   const [publishedIds, setPublishedIds] = useState<Set<string>>(new Set())
 
-  useEffect(() => {
-    document.title = pageTitle(`${t('pages.videoNotes.title')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('pages.videoNotes.title')}`)
 
   // Quick publish: open the preview/publish dialog
   const handlePublish = useCallback((note: VideoNote) => {

@@ -27,16 +27,6 @@ export function isIOSDevice(): boolean {
 }
 
 /**
- * Detect if the current browser is Safari
- */
-export function isSafari(): boolean {
-  if (typeof navigator === 'undefined') return false
-
-  const userAgent = navigator.userAgent || ''
-  return /^((?!chrome|android).)*safari/i.test(userAgent)
-}
-
-/**
  * List of codecs that are not supported on iOS Safari
  *
  * HEVC/H.265 support on iOS:
@@ -153,33 +143,4 @@ export function filterCompatibleVariants<T extends { mimeType?: string }>(varian
   // Don't log filtered variants count - too noisy
 
   return compatible
-}
-
-/**
- * Get preferred codec order for the current platform
- * On iOS: hvc1/hev1 (MP4 HEVC identifiers) are preferred due to excellent hardware support
- */
-export function getPreferredCodecOrder(): string[] {
-  if (isIOSDevice()) {
-    return [
-      'hvc1', // HEVC/H.265 MP4 codec ID - best for iOS (hardware accelerated)
-      'hev1', // HEVC alternative MP4 codec ID
-      'h264', // H.264/AVC - universal fallback
-      'avc1', // H.264 codec tag
-      'avc', // H.264 alternative
-      'mp4', // Generic MP4 (usually H.264)
-    ]
-  }
-
-  // On other platforms, prefer modern codecs
-  return [
-    'av01', // AV1 - best compression
-    'av1',
-    'vp9', // VP9 - good compression
-    'hevc', // H.265 - good compression
-    'h265',
-    'hvc1', // HEVC codec tag
-    'h264', // H.264 - universal fallback
-    'avc1',
-  ]
 }

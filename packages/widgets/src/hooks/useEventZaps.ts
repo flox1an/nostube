@@ -1,6 +1,6 @@
 import { useMemo, useEffect } from 'react'
 import { useEventStore, use$ } from 'applesauce-react/hooks'
-import { getInvoiceAmount } from '@nostube/core/zap-utils'
+import { getSatoshisAmountFromBolt11 as getInvoiceAmount } from 'nostr-tools/nip57'
 import { useNostubeHost } from '../host'
 import { getReplacedEventIds } from '@nostube/core/replaced-events'
 import type { NostrEvent } from 'nostr-tools'

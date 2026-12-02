@@ -16,7 +16,7 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::{
     outbox::{enqueue_cleanup, Outbox, MEDIA_LIFECYCLE},
-    relay::{media_hashes, Relay, MAX_FUTURE_SECS, MAX_MESSAGE_BYTES},
+    relay::{media_hashes, now, Relay, MAX_FUTURE_SECS, MAX_MESSAGE_BYTES},
 };
 
 pub const SCHEMA: &str = "
@@ -55,10 +55,6 @@ pub enum Error {
 
 fn rejected<T>(why: impl Into<String>) -> Result<T, Error> {
     Err(Error::Rejected(why.into()))
-}
-
-fn now() -> i64 {
-    Timestamp::now().as_secs() as i64
 }
 
 fn tag_value<'a>(ev: &'a Event, name: &str) -> Option<&'a str> {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
@@ -7,7 +7,7 @@ import { useSelectedPreset } from '@/hooks/useSelectedPreset'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { PresetCard } from '@/components/presets/PresetCard'
 import { DEFAULT_PRESET_PUBKEY } from '@nostube/core'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function PresetsPage() {
   const { t } = useTranslation()
@@ -16,12 +16,7 @@ export function PresetsPage() {
   const { user } = useCurrentUser()
 
   // Update document title
-  useEffect(() => {
-    document.title = pageTitle(`${t('settings.presets.pageTitle')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('settings.presets.pageTitle')}`)
 
   const handleSelectPreset = (pubkey: string) => {
     setSelectedPreset(pubkey)

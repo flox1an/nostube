@@ -5,6 +5,8 @@
 //! while running; writers, storage and mirror changes exit the process so the supervisor
 //! restarts it (#7).
 
+// `Result<_, Response>` is the handler error type here: the Err is returned straight to axum, never stored.
+#![allow(clippy::result_large_err)]
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -84,10 +86,11 @@ impl Secrets {
     }
 
     fn save(&self, data: &Path) -> Result<(), BoxError> {
-        let path = Self::path(data);
-        let temp = path.with_extension("toml.tmp");
-        write_private(&temp, &toml::to_string_pretty(self)?)?;
-        std::fs::rename(temp, path)?;
+        crate::tls::write_atomic(
+            &Self::path(data),
+            toml::to_string_pretty(self)?.as_bytes(),
+            0o600,
+        )?;
         Ok(())
     }
 
@@ -292,7 +295,7 @@ fn random_hex(bytes: usize) -> String {
     use rand::Rng;
     let mut buf = vec![0u8; bytes];
     rand::rng().fill_bytes(&mut buf);
-    buf.iter().map(|b| format!("{b:02x}")).collect()
+    hex::encode(buf)
 }
 
 /// Fresh ID per process start; the admin UI polls `/api/health` for it after apply.
@@ -326,7 +329,7 @@ fn signer_password(data: &Path, create: bool) -> Result<String, String> {
         Ok(_) => Err(format!("{} is empty", path.display())),
         Err(e) if create && e.kind() == std::io::ErrorKind::NotFound => {
             let password = random_hex(32);
-            write_private(&path, &password)
+            crate::tls::write_atomic(&path, password.as_bytes(), 0o600)
                 .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
             Ok(password)
         }
@@ -336,31 +339,25 @@ fn signer_password(data: &Path, create: bool) -> Result<String, String> {
 
 // ── Auth helpers ────────────────────────────────────────────────────────────
 
-/// The logged-in check for every admin page: session cookie wins, else redirect.
-enum Auth {
-    Ok,
-    Redirect(Redirect),
-}
-
-fn authed(state: &AdminState, headers: &HeaderMap) -> Auth {
+/// Whether the request carries a valid admin session.
+fn authed(state: &AdminState, headers: &HeaderMap) -> bool {
     let Some(cookie) = headers.get(header::COOKIE).and_then(|v| v.to_str().ok()) else {
-        return Auth::Redirect(Redirect::to("/admin/login"));
+        return false;
     };
     let secrets = state.secrets.lock().unwrap();
     for pair in cookie.split("; ") {
         if let Some(value) = pair.strip_prefix(&format!("{COOKIE}=")) {
             if verify_session(&secrets.session_secret, value).is_ok() {
-                return Auth::Ok;
+                return true;
             }
         }
     }
-    Auth::Redirect(Redirect::to("/admin/login"))
+    false
 }
 
 /// Verify a NIP-98 `Authorization: Nostr <base64>` header against the endpoint
 /// this handler serves, tolerating every name the certificate covers (aliases).
 // The error is a ready HTTP response; boxing it would only move the allocation to every caller.
-#[allow(clippy::result_large_err)]
 fn verify_nip98(
     state: &AdminState,
     headers: &HeaderMap,
@@ -499,10 +496,10 @@ async fn index(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Resp
     if !state.secrets.lock().unwrap().registered() {
         return Redirect::to("/admin/setup").into_response();
     }
-    match authed(&state, &headers) {
-        Auth::Redirect(r) => r.into_response(),
-        Auth::Ok => Redirect::to("/studio/").into_response(),
+    if !authed(&state, &headers) {
+        return Redirect::to("/admin/login").into_response();
     }
+    Redirect::to("/studio/").into_response()
 }
 
 async fn setup_page(State(state): State<Arc<AdminState>>) -> Response {
@@ -654,8 +651,8 @@ async fn login_nostr(State(state): State<Arc<AdminState>>, headers: HeaderMap) -
 
 /// Bind a NIP-07 key to the admin (requires a live session).
 async fn bind_nostr(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if let Auth::Redirect(r) = authed(&state, &headers) {
-        return r.into_response();
+    if !authed(&state, &headers) {
+        return Redirect::to("/admin/login").into_response();
     }
     let pubkey = match verify_nip98(&state, &headers, "/admin/bind-nostr") {
         Ok(p) => p,
@@ -670,8 +667,8 @@ async fn bind_nostr(State(state): State<Arc<AdminState>>, headers: HeaderMap) ->
 }
 
 async fn unbind_nostr(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if let Auth::Redirect(r) = authed(&state, &headers) {
-        return r.into_response();
+    if !authed(&state, &headers) {
+        return Redirect::to("/admin/login").into_response();
     }
     let mut secrets = state.secrets.lock().unwrap();
     secrets.nostr_pubkey = None;
@@ -694,12 +691,21 @@ async fn logout(State(state): State<Arc<AdminState>>) -> Response {
 
 // ── Studio API ──────────────────────────────────────────────────────────────
 
-fn is_authed(state: &AdminState, headers: &HeaderMap) -> bool {
-    matches!(authed(state, headers), Auth::Ok)
-}
-
 fn json_error(status: StatusCode, message: &str) -> Response {
     (status, Json(serde_json::json!({ "error": message }))).into_response()
+}
+
+fn body<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Response> {
+    serde_json::from_slice(bytes)
+        .map_err(|e| json_error(StatusCode::BAD_REQUEST, &format!("invalid body: {e}")))
+}
+
+fn internal(e: impl std::fmt::Display) -> Response {
+    json_error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string())
+}
+
+fn load_config(state: &AdminState) -> Result<Config, Response> {
+    Config::load(&state.data.join("config.toml")).map_err(internal)
 }
 
 /// The gate of every studio write: a live session, and a JSON body (a cross-site form post cannot
@@ -715,7 +721,7 @@ fn refuse_write_as(
     headers: &HeaderMap,
     content_type: &str,
 ) -> Option<Response> {
-    if !is_authed(state, headers) {
+    if !authed(state, headers) {
         return Some(json_error(StatusCode::UNAUTHORIZED, "not logged in"));
     }
     let accepted = headers
@@ -897,7 +903,7 @@ struct VideosBody {
 /// The config for the studio plus what it shows read-only (origin, TLS, boot id, bound key, and
 /// whether the origin allows public reach).
 async fn config_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if !is_authed(&state, &headers) {
+    if !authed(&state, &headers) {
         return json_error(StatusCode::UNAUTHORIZED, "not logged in");
     }
     let cfg = match Config::load(&state.data.join("config.toml")) {
@@ -947,7 +953,7 @@ async fn config_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) ->
 /// Failures answer 500 rather than zeros. Blossom's upload/download/served counters come from
 /// Almond's metrics and count since this process started.
 async fn stats_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if !is_authed(&state, &headers) {
+    if !authed(&state, &headers) {
         return json_error(StatusCode::UNAUTHORIZED, "not logged in");
     }
     let relay = match state.stores.relay.stats().await {
@@ -1009,7 +1015,7 @@ async fn plays_get(
     headers: HeaderMap,
     Query(query): Query<PlaysQuery>,
 ) -> Response {
-    if !is_authed(&state, &headers) {
+    if !authed(&state, &headers) {
         return json_error(StatusCode::UNAUTHORIZED, "not logged in");
     }
     let days = query
@@ -1093,18 +1099,12 @@ async fn config_check(
     State(state): State<Arc<AdminState>>,
     headers: HeaderMap,
     body: axum::body::Bytes,
-) -> Response {
+) -> Result<Response, Response> {
     if let Some(refusal) = refuse_write(&state, &headers) {
-        return refusal;
+        return Err(refusal);
     }
-    let put: ConfigPut = match serde_json::from_slice(&body) {
-        Ok(p) => p,
-        Err(e) => return json_error(StatusCode::BAD_REQUEST, &format!("invalid body: {e}")),
-    };
-    let current = match Config::load(&state.data.join("config.toml")) {
-        Ok(c) => c,
-        Err(e) => return json_error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
-    };
+    let put: ConfigPut = self::body(&body)?;
+    let current = load_config(&state)?;
     let (edited, s3, _) = put.into_parts();
     let mut eligible = current.clone();
     eligible.mirror = edited.mirror.clone();
@@ -1121,7 +1121,7 @@ async fn config_check(
         }
         Err(e) => (Some(e.to_string()), false),
     };
-    Json(serde_json::json!({ "error": error, "restart": restart, "canBePublic": eligible.can_be_public() })).into_response()
+    Ok(Json(serde_json::json!({ "error": error, "restart": restart, "canBePublic": eligible.can_be_public() })).into_response())
 }
 
 /// Saves the edited config: validates everything, keeps `config.prev`, applies it (`restart` in
@@ -1217,7 +1217,7 @@ async fn config_put(
 }
 
 async fn nsite_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if !is_authed(&state, &headers) {
+    if !authed(&state, &headers) {
         return json_error(StatusCode::UNAUTHORIZED, "not logged in");
     }
     match state
@@ -1457,7 +1457,7 @@ async fn storage_test(
 /// `lastAttempt` is in Unix seconds.
 async fn storage_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
     use almond::services::native_storage::S3Status;
-    if !is_authed(&state, &headers) {
+    if !authed(&state, &headers) {
         return json_error(StatusCode::UNAUTHORIZED, "not logged in");
     }
     let s3 = state.stores.blossom.s3_status().map(|status| match status {
@@ -1680,14 +1680,14 @@ async fn branding_delete(
 // ── Outbox (ADR 0009) ───────────────────────────────────────────────────────
 
 /// Mirror targets, job counts per target and the recent problems.
-async fn outbox_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if !is_authed(&state, &headers) {
-        return json_error(StatusCode::UNAUTHORIZED, "not logged in");
+async fn outbox_get(
+    State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
+) -> Result<Response, Response> {
+    if !authed(&state, &headers) {
+        return Err(json_error(StatusCode::UNAUTHORIZED, "not logged in"));
     }
-    match state.stores.outbox.status().await {
-        Ok(status) => Json(status).into_response(),
-        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
-    }
+    Ok(Json(state.stores.outbox.status().await.map_err(internal)?).into_response())
 }
 
 /// One event's jobs and its media's blob jobs (empty when none are queued).
@@ -1695,17 +1695,21 @@ async fn outbox_event(
     State(state): State<Arc<AdminState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
     headers: HeaderMap,
-) -> Response {
-    if !is_authed(&state, &headers) {
-        return json_error(StatusCode::UNAUTHORIZED, "not logged in");
+) -> Result<Response, Response> {
+    if !authed(&state, &headers) {
+        return Err(json_error(StatusCode::UNAUTHORIZED, "not logged in"));
     }
-    let Ok(event) = nostr::prelude::EventId::from_hex(&id) else {
-        return json_error(StatusCode::BAD_REQUEST, "invalid event id");
-    };
-    match state.stores.outbox.event_jobs(event).await {
-        Ok(jobs) => Json(jobs).into_response(),
-        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
-    }
+    let event = nostr::prelude::EventId::from_hex(&id)
+        .map_err(|_| json_error(StatusCode::BAD_REQUEST, "invalid event id"))?;
+    Ok(Json(
+        state
+            .stores
+            .outbox
+            .event_jobs(event)
+            .await
+            .map_err(internal)?,
+    )
+    .into_response())
 }
 
 #[derive(Deserialize)]
@@ -1754,14 +1758,19 @@ fn schedule_error(e: crate::schedule::Error) -> Response {
 }
 
 /// Scheduled videos (pending first by due date) with their state.
-async fn schedule_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if !is_authed(&state, &headers) {
-        return json_error(StatusCode::UNAUTHORIZED, "not logged in");
+async fn schedule_get(
+    State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
+) -> Result<Response, Response> {
+    if !authed(&state, &headers) {
+        return Err(json_error(StatusCode::UNAUTHORIZED, "not logged in"));
     }
-    match crate::schedule::list(&state.stores.outbox).await {
-        Ok(list) => Json(list).into_response(),
-        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, &e),
-    }
+    Ok(Json(
+        crate::schedule::list(&state.stores.outbox)
+            .await
+            .map_err(internal)?,
+    )
+    .into_response())
 }
 
 /// Takes a signed video event whose `published_at` is in the future and holds it until then.
@@ -1802,18 +1811,15 @@ async fn schedule_cancel(
     State(state): State<Arc<AdminState>>,
     headers: HeaderMap,
     body: axum::body::Bytes,
-) -> Response {
+) -> Result<Response, Response> {
     if let Some(refusal) = refuse_write(&state, &headers) {
-        return refusal;
+        return Err(refusal);
     }
-    let CancelBody { id } = match serde_json::from_slice(&body) {
-        Ok(b) => b,
-        Err(e) => return json_error(StatusCode::BAD_REQUEST, &format!("invalid body: {e}")),
-    };
-    match crate::schedule::cancel(&state.stores.outbox, id).await {
-        Ok(()) => Json(serde_json::json!({ "cancelled": true })).into_response(),
-        Err(e) => schedule_error(e),
-    }
+    let CancelBody { id } = self::body(&body)?;
+    crate::schedule::cancel(&state.stores.outbox, id)
+        .await
+        .map_err(schedule_error)?;
+    Ok(Json(serde_json::json!({ "cancelled": true })).into_response())
 }
 
 // ── Managed signer (ADR 0007) ───────────────────────────────────────────────
@@ -1827,7 +1833,7 @@ fn managed_keys(state: &AdminState) -> Result<Option<Keys>, String> {
 /// `own`. `own`: the instance has creators and the server holds none of their keys, so they sign
 /// themselves (NIP-07); the server cannot tell which of them is the owner, so no pubkey.
 async fn signer_get(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Response {
-    if !is_authed(&state, &headers) {
+    if !authed(&state, &headers) {
         return json_error(StatusCode::UNAUTHORIZED, "not logged in");
     }
     match managed_keys(&state) {
@@ -2105,13 +2111,6 @@ fn constant_eq(a: &str, b: &str) -> bool {
         == 0
 }
 
-fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
 /// The stylesheet of the pages the server renders itself (setup and login). It follows the
 /// system's light or dark setting and uses the colours of the studio's theme (`theme.css` of
 /// `@nostube/widgets`), so a visitor does not leave one look for another.
@@ -2154,14 +2153,14 @@ fn page(title: &str, body: &str) -> Html<String> {
         r#"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <meta name=color-scheme content="light dark"><meta name=robots content=noindex>
 <title>{title} · Nostube Studio</title><style>{css}</style></head><body><main><p class=brand><img src="/studio/nostube.svg" alt="" width=28 height=28>Nostube Studio</p>{body}</main></body></html>"#,
-        title = esc(title),
+        title = crate::seo::Esc(title),
         css = PAGE_CSS,
     ))
 }
 
 fn setup_form(error: Option<&str>) -> String {
     let error = error
-        .map(|e| format!("<p class=error role=alert>{}</p>", esc(e)))
+        .map(|e| format!("<p class=error role=alert>{}</p>", crate::seo::Esc(e)))
         .unwrap_or_default();
     format!(
         r#"<h1>Register the admin</h1>{error}
@@ -2185,7 +2184,7 @@ if (token) {{
 /// `nostr`: a Nostr key is bound, so the page also offers the NIP-07 login.
 fn login_form(error: Option<&str>, nostr: bool) -> String {
     let error = error
-        .map(|e| format!("<p class=error role=alert>{}</p>", esc(e)))
+        .map(|e| format!("<p class=error role=alert>{}</p>", crate::seo::Esc(e)))
         .unwrap_or_default();
     // Not a format string: these are single braces on purpose (they are only inserted below).
     let nostr = if nostr {

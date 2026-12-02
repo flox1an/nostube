@@ -14,10 +14,7 @@ function nprofileFromEvent(
   const seenRelays = event ? getSeenRelays(event) : undefined
   const relays = seenRelays ? Array.from(seenRelays) : fallbackRelays
 
-  return nip19.nprofileEncode({
-    pubkey,
-    relays: relays.slice(0, 5), // Limit to 5 relays to keep URL reasonable
-  })
+  return nprofileFromPubkey(pubkey, relays)
 }
 
 /**

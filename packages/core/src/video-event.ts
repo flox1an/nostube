@@ -233,32 +233,26 @@ export function extractBlossomHash(url: string): { sha256?: string; ext?: string
   }
 }
 
+function imetaMap(tag: string[]): Map<string, string[]> {
+  const values = new Map<string, string[]>()
+  for (const entry of tag.slice(1)) {
+    const space = entry.indexOf(' ')
+    if (space < 0) continue
+    const key = entry.slice(0, space)
+    const value = entry.slice(space + 1).trim()
+    if (!key || !value) continue
+    const existing = values.get(key)
+    if (existing) existing.push(value)
+    else values.set(key, [value])
+  }
+  return values
+}
+
 /**
  * Parse an imeta tag into a VideoVariant
  */
 function parseImetaTag(imetaTag: string[]): VideoVariant | null {
-  const imetaValues = new Map<string, string[]>()
-
-  // Parse all key-value pairs in the imeta tag
-  for (let i = 1; i < imetaTag.length; i++) {
-    const firstSpace = imetaTag[i].indexOf(' ')
-    let key: string | undefined, value: string | undefined
-    if (firstSpace !== -1) {
-      key = imetaTag[i].slice(0, firstSpace)
-      // Trim whitespace to handle malformed events with extra spaces
-      value = imetaTag[i].slice(firstSpace + 1).trim()
-    } else {
-      key = imetaTag[i]
-      value = undefined
-    }
-    if (key && value) {
-      if (!imetaValues.has(key)) {
-        imetaValues.set(key, [value])
-      } else {
-        imetaValues.get(key)!.push(value)
-      }
-    }
-  }
+  const imetaValues = imetaMap(imetaTag)
 
   const url = imetaValues.get('url')?.[0]
   if (!url) return null
@@ -469,18 +463,7 @@ export function processEvent(
     // Multiple 'image' fields in the same imeta tag are fallback URLs for the SAME thumbnail
     const thumbnailsFromImeta: VideoVariant[] = []
     for (const imetaTag of imetaTags) {
-      const imageUrls: string[] = []
-      for (let i = 1; i < imetaTag.length; i++) {
-        const firstSpace = imetaTag[i].indexOf(' ')
-        if (firstSpace !== -1) {
-          const key = imetaTag[i].slice(0, firstSpace)
-          // Trim whitespace to handle malformed events with extra spaces
-          const value = imetaTag[i].slice(firstSpace + 1).trim()
-          if (key === 'image' && value) {
-            imageUrls.push(value)
-          }
-        }
-      }
+      const imageUrls = imetaMap(imetaTag).get('image') ?? []
       // Create a single thumbnail variant with first URL as primary and the
       // remaining URLs as fallbacks, excluding unsafe event-provided targets.
       if (imageUrls.length > 0) {
@@ -519,28 +502,7 @@ export function processEvent(
     ]
 
     // For backward compatibility, use first imeta tag data
-    const imetaTag = imetaTags[0]
-    // Parse imeta tag values
-    const imetaValues = new Map<string, string[]>()
-    for (let i = 1; i < imetaTag.length; i++) {
-      const firstSpace = imetaTag[i].indexOf(' ')
-      let key: string | undefined, value: string | undefined
-      if (firstSpace !== -1) {
-        key = imetaTag[i].slice(0, firstSpace)
-        // Trim whitespace to handle malformed events with extra spaces
-        value = imetaTag[i].slice(firstSpace + 1).trim()
-      } else {
-        key = imetaTag[i]
-        value = undefined
-      }
-      if (key && value) {
-        if (!imetaValues.has(key)) {
-          imetaValues.set(key, [value])
-        } else {
-          imetaValues.get(key)!.push(value)
-        }
-      }
-    }
+    const imetaValues = imetaMap(imetaTags[0])
 
     let url = imetaValues.get('url')?.[0]
     const mimeType: string | undefined = imetaValues.get('m')?.[0]

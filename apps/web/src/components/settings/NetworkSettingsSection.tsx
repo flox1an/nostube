@@ -23,21 +23,9 @@ import { usePrivateRelays } from '@/contexts/PrivateRelaysContext'
 import { SEARCH_SERVICE_URL } from '@/lib/search-client'
 import { normalizeBrowseRelay, relaySource } from '@/lib/relay-browsing'
 import { BrowseButton, BrowseSourcesSettings } from './BrowseSourcesSettings'
+import { deriveServerName, withHttpsScheme } from '@/lib/blossom-servers'
 
 // ─── Helpers ────────────────────────────────────────
-
-function deriveServerName(url: string): string {
-  return url.replace(/^https?:\/\//, '').replace(/\/$/, '')
-}
-
-function normalizeServerUrl(url: string): string {
-  const trimmed = url.trim()
-  if (!trimmed) return trimmed
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-  return `https://${trimmed}`
-}
 
 function normalizeCachingServers(servers: unknown): CachingServer[] {
   if (!Array.isArray(servers)) return []
@@ -47,7 +35,7 @@ function normalizeCachingServers(servers: unknown): CachingServer[] {
         typeof server === 'object' && server !== null
     )
     .map(server => {
-      const url = typeof server.url === 'string' ? normalizeServerUrl(server.url) : ''
+      const url = typeof server.url === 'string' ? withHttpsScheme(server.url) : ''
       const name =
         typeof server.name === 'string' && server.name.trim().length > 0
           ? server.name
@@ -506,7 +494,7 @@ function CachingSubSection() {
 
   const handleAddServer = () => {
     if (newServerUrl.trim()) {
-      const normalizedUrl = normalizeServerUrl(newServerUrl.trim())
+      const normalizedUrl = withHttpsScheme(newServerUrl.trim())
       updateConfig(currentConfig => {
         const servers = normalizeCachingServers(currentConfig.cachingServers)
         if (servers.some(s => s.url === normalizedUrl)) return currentConfig

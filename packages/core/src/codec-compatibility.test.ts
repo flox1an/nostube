@@ -1,12 +1,6 @@
 /// <reference types="node" />
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import {
-  isIOSDevice,
-  isSafari,
-  isCodecSupported,
-  filterCompatibleVariants,
-  getPreferredCodecOrder,
-} from './codec-compatibility'
+import { isIOSDevice, isCodecSupported, filterCompatibleVariants } from './codec-compatibility'
 
 // Mock navigator
 const mockNavigator = (userAgent: string, platform: string, maxTouchPoints: number) => {
@@ -65,35 +59,6 @@ describe('codec-compatibility', () => {
     it('should not detect Android as iOS', () => {
       mockNavigator('Mozilla/5.0 (Linux; Android 11)', 'Linux', 0)
       expect(isIOSDevice()).toBe(false)
-    })
-  })
-
-  describe('isSafari', () => {
-    it('should detect Safari on macOS', () => {
-      mockNavigator(
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Safari/605.1.15',
-        'MacIntel',
-        0
-      )
-      expect(isSafari()).toBe(true)
-    })
-
-    it('should detect Safari on iOS', () => {
-      mockNavigator(
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1',
-        'iPhone',
-        0
-      )
-      expect(isSafari()).toBe(true)
-    })
-
-    it('should not detect Chrome as Safari', () => {
-      mockNavigator(
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
-        'MacIntel',
-        0
-      )
-      expect(isSafari()).toBe(false)
     })
   })
 
@@ -225,32 +190,6 @@ describe('codec-compatibility', () => {
     it('should handle empty array', () => {
       const filtered = filterCompatibleVariants([])
       expect(filtered).toEqual([])
-    })
-  })
-
-  describe('getPreferredCodecOrder', () => {
-    it('should prefer hvc1 on iOS', () => {
-      mockNavigator('Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X)', 'iPhone', 0)
-
-      const order = getPreferredCodecOrder()
-      expect(order[0]).toBe('hvc1')
-      expect(order).toContain('hev1')
-      expect(order).toContain('h264')
-      expect(order).toContain('avc1')
-      // hvc1 should come before H.264
-      expect(order.indexOf('hvc1')).toBeLessThan(order.indexOf('h264'))
-      // Generic 'hevc' should NOT be in iOS order
-      expect(order).not.toContain('hevc')
-      expect(order).not.toContain('h265')
-    })
-
-    it('should prefer modern codecs on desktop', () => {
-      mockNavigator('Chrome', 'Win32', 0)
-
-      const order = getPreferredCodecOrder()
-      expect(order[0]).toBe('av01')
-      expect(order).toContain('vp9')
-      expect(order).toContain('hevc')
     })
   })
 })

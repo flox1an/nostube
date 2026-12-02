@@ -1,3 +1,5 @@
+import { createDatabaseOpener, withTransaction } from './idb'
+
 const DB_NAME = 'nostube-play-positions'
 const DB_VERSION = 1
 const STORE_NAME = 'positions'
@@ -17,36 +19,17 @@ export interface PlayPositionData {
   duration: number
 }
 
-let dbPromise: Promise<IDBDatabase> | null = null
-
-function openDB(): Promise<IDBDatabase> {
-  if (dbPromise) return dbPromise
-
-  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'key' })
-        // For querying all videos a user has watched
-        store.createIndex('pubkey', 'pubkey', { unique: false })
-        // For time-range queries: "videos played in the last N days"
-        store.createIndex('lastPlayedAt', 'lastPlayedAt', { unique: false })
-        // Compound index for efficient per-user history queries
-        store.createIndex('pubkey_lastPlayedAt', ['pubkey', 'lastPlayedAt'], { unique: false })
-      }
-    }
-
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => {
-      dbPromise = null
-      reject(request.error)
-    }
-  })
-
-  return dbPromise
-}
+const openDB = createDatabaseOpener(DB_NAME, DB_VERSION, db => {
+  if (!db.objectStoreNames.contains(STORE_NAME)) {
+    const store = db.createObjectStore(STORE_NAME, { keyPath: 'key' })
+    // For querying all videos a user has watched
+    store.createIndex('pubkey', 'pubkey', { unique: false })
+    // For time-range queries: "videos played in the last N days"
+    store.createIndex('lastPlayedAt', 'lastPlayedAt', { unique: false })
+    // Compound index for efficient per-user history queries
+    store.createIndex('pubkey_lastPlayedAt', ['pubkey', 'lastPlayedAt'], { unique: false })
+  }
+})
 
 export async function getPlayPosition(
   pubkey: string,
@@ -77,10 +60,7 @@ export async function setPlayPosition(
 ): Promise<void> {
   try {
     const db = await openDB()
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      const store = tx.objectStore(STORE_NAME)
-
+    return withTransaction(db, STORE_NAME, 'readwrite', store => {
       // Preserve existing lastPlayedAt if this is just a position update mid-playback
       // (caller can pass an explicit value for migration with historical timestamps)
       const entry: PlayPositionEntry = {
@@ -92,8 +72,6 @@ export async function setPlayPosition(
         lastPlayedAt,
       }
       store.put(entry)
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
     })
   } catch {
     // best-effort
@@ -110,9 +88,8 @@ export async function getRecentlyPlayedVideos(
 ): Promise<PlayPositionEntry[]> {
   try {
     const db = await openDB()
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly')
-      const index = tx.objectStore(STORE_NAME).index('pubkey_lastPlayedAt')
+    return withTransaction(db, STORE_NAME, 'readonly', store => {
+      const index = store.index('pubkey_lastPlayedAt')
       // IDBKeyRange on compound index: [pubkey, sinceMs] to [pubkey, ∞]
       const range = IDBKeyRange.bound([pubkey, sinceMs], [pubkey, Infinity])
       const results: PlayPositionEntry[] = []
@@ -124,8 +101,7 @@ export async function getRecentlyPlayedVideos(
           cursor.continue()
         }
       }
-      tx.oncomplete = () => resolve(results)
-      tx.onerror = () => reject(tx.error)
+      return results
     })
   } catch {
     return []

@@ -4,6 +4,7 @@ import MiniSearch from 'minisearch'
 import { processEvents, getPublishDate } from '@nostube/core/video-event'
 import { useAppContext, useReportedPubkeys, useReadRelays } from '@/hooks'
 import { useSelectedPreset } from '@/hooks/useSelectedPreset'
+import { useVideoProcessOptions } from '@/hooks/useVideoProcessOptions'
 import { type NostrEvent, kinds } from 'nostr-tools'
 import type { VideoEvent } from '@nostube/core/video-event'
 import { relayPool } from '@/nostr/core'
@@ -197,6 +198,7 @@ export function useSearchVideos({
 
   const eventStore = useEventStore()
   const { config } = useAppContext()
+  const processOptions = useVideoProcessOptions(config, presetContent, blockedPubkeys)
   const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null)
   const hasFetchedRef = useRef(false)
 
@@ -394,14 +396,7 @@ export function useSearchVideos({
   const localVideos = useMemo(() => {
     if (!query || matchingIds.size === 0) return []
     const matchingEvents = allEvents.filter(e => matchingIds.has(e.id))
-    const processed = processEvents(matchingEvents, readRelays, {
-      blockPubkeys: blockedPubkeys,
-      blossomServers: config.blossomServers,
-      nsfwPubkeys: presetContent.nsfwPubkeys,
-      reportedEventIds: config.reportedEventIds,
-      includeYouTube: config.showYouTubeContent ?? true,
-      includeAudio: config.showAudioContent ?? true,
-    })
+    const processed = processEvents(matchingEvents, readRelays, processOptions)
     return filterSearchVideosForSafety(
       processed,
       config.nsfwFilter,
@@ -414,12 +409,9 @@ export function useSearchVideos({
     allEvents,
     readRelays,
     blockedPubkeys,
-    config.blossomServers,
     config.nsfwFilter,
     presetContent.nsfwPubkeys,
-    config.reportedEventIds,
-    config.showYouTubeContent,
-    config.showAudioContent,
+    processOptions,
   ])
 
   const filteredExternalVideos = useMemo(

@@ -14,6 +14,12 @@ import { useReadRelays } from './useReadRelays'
 
 const POLL_INTERVAL_MS = 150000 // 2.5 minutes
 
+function saveNotifications(notifications: VideoNotification[]) {
+  const storage = getNotificationStorage()
+  storage.notifications = notifications
+  saveNotificationStorage(storage)
+}
+
 export function useNotifications() {
   const { user } = useCurrentUser()
   const eventStore = useEventStore()
@@ -40,10 +46,7 @@ export function useNotifications() {
     setNotifications(prev => {
       const updated = prev.map(n => (n.id === notificationId ? { ...n, read: true } : n))
 
-      // Save to localStorage
-      const storage = getNotificationStorage()
-      storage.notifications = updated
-      saveNotificationStorage(storage)
+      saveNotifications(updated)
 
       return updated
     })
@@ -54,10 +57,7 @@ export function useNotifications() {
     setNotifications(prev => {
       const updated = prev.map(n => ({ ...n, read: true }))
 
-      // Save to localStorage
-      const storage = getNotificationStorage()
-      storage.notifications = updated
-      saveNotificationStorage(storage)
+      saveNotifications(updated)
 
       return updated
     })
@@ -258,23 +258,6 @@ export function useNotifications() {
 
   // Store the latest fetchNotifications in a ref
   fetchNotificationsRef.current = fetchNotifications
-
-  // Sync read state across tabs
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'nostube_notifications' && e.newValue) {
-        try {
-          const updated = JSON.parse(e.newValue)
-          setNotifications(updated.notifications)
-        } catch (error) {
-          console.error('Failed to sync notifications:', error)
-        }
-      }
-    }
-
-    window.addEventListener('storage', handleStorageChange)
-    return () => window.removeEventListener('storage', handleStorageChange)
-  }, [])
 
   // Start polling when user is logged in
   // Use pubkey (stable string) not the user object (new reference every render)

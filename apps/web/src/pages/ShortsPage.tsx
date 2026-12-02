@@ -5,22 +5,17 @@ import { videoTypeLoader } from '@/nostr/loaders'
 import { useReadRelays } from '@/hooks'
 import { useRelayBrowsing } from '@/contexts/RelayBrowsingContext'
 import { RelayBrowseStatus } from '@/components/RelayBrowseStatus'
-import { useMemo, useEffect } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTrustFilter } from '@/hooks/useTrustFilter'
 import { FeedEmptyAction, MobileFeedFilterPopover } from '@/components/FeedFilterMenu'
 import { getKindsForType } from '@nostube/core/video-types'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function ShortsPage() {
   const { t } = useTranslation()
   const { source, selectSource } = useRelayBrowsing()
-  useEffect(() => {
-    document.title = pageTitle(`${t('navigation.shorts')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('navigation.shorts')}`)
   const relays = useReadRelays()
 
   const effectiveRelays = source?.relays ?? relays

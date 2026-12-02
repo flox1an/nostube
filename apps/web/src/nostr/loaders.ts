@@ -2,10 +2,6 @@ import { getTimelineLoader } from './core'
 import { type VideoType } from '@nostube/core'
 import { getKindsForType } from '@nostube/core/video-types'
 
-// Kind 21 (videos)
-
-// Kind 22 (shorts)
-
 // Combined 21+22 (all video content)
 
 // By author (pubkey hex)

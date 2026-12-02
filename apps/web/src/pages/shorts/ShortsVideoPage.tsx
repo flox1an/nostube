@@ -43,7 +43,7 @@ import { useMediaUrls } from '@nostube/widgets/hooks/useMediaUrls'
 import { useTimeline } from '@nostube/widgets/hooks/useTimeline'
 import { useVideoPrefetch, getPrefetchedVideoBlob } from '@/hooks/useVideoPrefetch'
 import { useShortsFeedStore } from '@/stores/shortsFeedStore'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { ShortVideoItem } from './ShortVideoItem'
 import { ShortVideoOverlay } from './ShortVideoOverlay'
 import { ShortProgressBar } from './ShortProgressBar'
@@ -804,12 +804,7 @@ export function ShortsVideoPage() {
     [currentVideo, t]
   )
 
-  useEffect(() => {
-    document.title = shortTitle ? pageTitle(shortTitle) : appTitle()
-    return () => {
-      document.title = appTitle()
-    }
-  }, [shortTitle])
+  usePageTitle(shortTitle)
 
   // Update URL when video changes (debounced and non-blocking)
   // Uses startTransition to avoid blocking interactions

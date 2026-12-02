@@ -3,7 +3,7 @@ import type { UploadDraft } from '@/types/upload-draft'
 import { VideoUpload } from '@/components/VideoUpload'
 import { DraftPicker } from '@/components/upload/DraftPicker'
 import { useToast } from '@/hooks/useToast'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -12,12 +12,7 @@ export function UploadPage() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  useEffect(() => {
-    document.title = pageTitle(`${t('upload.title')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('upload.title')}`)
   const { toast } = useToast()
   const {
     drafts,

@@ -262,8 +262,8 @@ fn load_or_create_ca(dir: &Path, names: &LocalNames) -> Result<(Ca, bool), BoxEr
     let key = KeyPair::generate()?;
     let cert = ca_params(&cn).self_signed(&key)?;
     // Key first: an existing ca.pem always has its key next to it.
-    write_file(&key_path, &key.serialize_pem(), 0o600)?;
-    write_file(&cert_path, &cert.pem(), 0o644)?;
+    write_atomic(&key_path, key.serialize_pem().as_bytes(), 0o600)?;
+    write_atomic(&cert_path, cert.pem().as_bytes(), 0o644)?;
     let ca = Ca {
         pem: cert.pem(),
         der: cert.der().to_vec(),
@@ -288,7 +288,7 @@ fn ensure_leaf(
         }
     }
     let pem = issue_leaf(ca, names)?;
-    write_file(&path, &pem, 0o600)?;
+    write_atomic(&path, pem.as_bytes(), 0o600)?;
     Ok((pem, true))
 }
 
@@ -365,7 +365,10 @@ fn server_config(leaf_pem: &str) -> Result<Arc<ServerConfig>, BoxError> {
 }
 
 /// Atomic replace (tmp + rename) so a crash never leaves a torn key or cert.
-fn write_file(path: &Path, data: &str, mode: u32) -> std::io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, data: &[u8], mode: u32) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let tmp = path.with_extension("tmp");
     let mut f = OpenOptions::new()
         .write(true)
@@ -373,7 +376,7 @@ fn write_file(path: &Path, data: &str, mode: u32) -> std::io::Result<()> {
         .truncate(true)
         .mode(mode)
         .open(&tmp)?;
-    f.write_all(data.as_bytes())?;
+    f.write_all(data)?;
     f.sync_all()?;
     fs::rename(&tmp, path)
 }
@@ -384,13 +387,6 @@ fn fingerprint(der: &[u8]) -> String {
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
         .join(":")
-}
-
-fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// Port-80 router for `local-ca`: CA onboarding under `/ca*`, everything else 301 → HTTPS (#9).
@@ -462,7 +458,8 @@ fn mobileconfig(ca: &LocalCa, origin: &str) -> String {
         .lines()
         .filter(|l| !l.starts_with("-----"))
         .collect();
-    let name = esc(&format!("Nostube CA for {origin}"));
+    let name = format!("Nostube CA for {origin}");
+    let name = crate::seo::Esc(&name);
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -497,7 +494,7 @@ fn mobileconfig(ca: &LocalCa, origin: &str) -> String {
 }
 
 fn ca_page(fingerprint: &str, origin: &str) -> String {
-    let origin = esc(origin);
+    let origin = crate::seo::Esc(origin);
     format!(
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

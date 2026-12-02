@@ -45,7 +45,7 @@ import { useShortsFeedStore } from '@/stores/shortsFeedStore'
 import { useTranslation } from 'react-i18next'
 import { ContentSafetyRoute } from '@/components/ContentSafetyGate'
 import { getContentSafetyGate } from '@nostube/core/content-safety'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { ProfileCard, AuthorBanner, AuthorBannerDisplay } from '@/components/profile/ProfileCard'
 import { AuthorTabs, type AuthorTab } from '@/components/author/AuthorTabs'
 import type { Tabs } from '@/components/author/shared'
@@ -368,16 +368,7 @@ function AuthorPageContent({ profileData }: { profileData: ProfilePointer | null
   const authorMeta = useProfile({ pubkey, relays })
   const authorName = authorMeta?.display_name || authorMeta?.name || pubkey?.slice(0, 8) || pubkey
 
-  useEffect(() => {
-    if (authorName) {
-      document.title = pageTitle(`${authorName}`)
-    } else {
-      document.title = appTitle()
-    }
-    return () => {
-      document.title = appTitle()
-    }
-  }, [authorName])
+  usePageTitle(authorName ? `${authorName}` : undefined)
 
   const [bannerUrl, setBannerUrl] = useState<string | null>(null)
   const handleBannerLoad = useCallback(() => {

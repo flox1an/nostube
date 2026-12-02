@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { formatDistance } from 'date-fns/formatDistance'
 import { type VideoEvent, getPublishDate } from '@nostube/core/video-event'
 import { buildVideoPath, buildVideoUrlObject, formatVideoTitle } from '@/utils/video-utils'
 import { formatDuration } from '@nostube/core/formatDuration'
@@ -18,7 +17,7 @@ import { useShortsFeedStore } from '@/stores/shortsFeedStore'
 import { ImageOff } from 'lucide-react'
 import audioFallback from '@nostube/widgets/assets/audio-fallback.webp'
 import { useTranslation } from 'react-i18next'
-import { getDateLocale } from '@/lib/date-locale'
+import { formatAgo, getDateLocale } from '@/lib/date-locale'
 import { formatDate } from 'date-fns'
 import { DesktopVideoLink } from '@/desktop/DesktopVideoLink'
 import { useDesktopWindowCoordinator } from '@/desktop/useDesktopWindowCoordinator'
@@ -344,10 +343,7 @@ export const VideoCard = React.memo(function VideoCard({
                     locale: dateLocale,
                   })}
                 >
-                  {formatDistance(new Date(getPublishDate(video) * 1000), new Date(), {
-                    addSuffix: true,
-                    locale: dateLocale,
-                  })}
+                  {formatAgo(getPublishDate(video), dateLocale)}
                 </div>
               </div>
             </div>

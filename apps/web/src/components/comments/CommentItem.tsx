@@ -6,7 +6,6 @@
  */
 
 import React, { useState } from 'react'
-import { formatDistance } from 'date-fns/formatDistance'
 import {
   Reply,
   MoreVertical,
@@ -48,7 +47,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@nostube/widgets/components/dropdown-menu'
-import { getDateLocale } from '@/lib/date-locale'
+import { formatAgo, getDateLocale } from '@/lib/date-locale'
 import type { Comment } from '@nostube/core/comments'
 
 export interface CommentItemProps {
@@ -172,10 +171,7 @@ export const CommentItem = React.memo(function CommentItem({
             <div className="font-semibold text-sm truncate">{name}</div>
             <TrustBadge pubkey={comment.pubkey} />
             <div className="text-xs text-muted-foreground">
-              {formatDistance(new Date(comment.created_at * 1000), new Date(), {
-                addSuffix: true,
-                locale: dateLocale,
-              })}
+              {formatAgo(comment.created_at, dateLocale)}
             </div>
             <div className="ml-auto">
               <DropdownMenu>

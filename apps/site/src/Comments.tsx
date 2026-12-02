@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { use$, useEventStore } from 'applesauce-react/hooks'
 import { useActiveAccount } from 'applesauce-react/hooks'
 import { map } from 'rxjs/operators'
-import type { NostrEvent } from 'nostr-tools'
 import {
   buildCommentDeletionTags,
   buildCommentFilters,
@@ -29,6 +28,7 @@ import { formatDate } from '@nostube/widgets'
 import { SiteAuthDialog } from './AuthArea'
 import { SiteReport } from './SiteReport'
 import { useVisitorProfile } from './use-visitor-profile'
+import { signDraft } from './sign-draft'
 
 const RELAY_HINT = ''
 
@@ -150,18 +150,11 @@ export function Comments({
     label: string
   ) => {
     if (!account) throw new Error(t('site.comments.signInFirst'))
-    const signer = account.signer
     try {
       // Re-submitting the same draft after no relay confirmed re-sends the same signed event.
       return await signAndPublish({
         key: JSON.stringify([account.pubkey, draft]),
-        sign: async () =>
-          (await signer.signEvent({
-            kind: draft.kind,
-            content: draft.content,
-            tags: [...draft.tags, ['client', 'nostube']],
-            created_at: Math.floor(Date.now() / 1000),
-          })) as unknown as NostrEvent,
+        sign: () => signDraft(account.signer, draft),
         pool,
         relays,
         label,

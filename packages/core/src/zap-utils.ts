@@ -1,4 +1,4 @@
-import { getZapEndpoint, makeZapRequest, getSatoshisAmountFromBolt11 } from 'nostr-tools/nip57'
+import { makeZapRequest } from 'nostr-tools/nip57'
 import type { NostrEvent, EventTemplate } from 'nostr-tools'
 
 /**
@@ -21,13 +21,6 @@ export interface ZapRequestParams {
   /** Extra `a` coordinate on the request, e.g. the stream a zap goal belongs to (NIP-75). */
   address?: string
   timestamp?: number // Video timestamp in seconds (for timestamped zaps)
-}
-
-/**
- * Fetch the LNURL pay endpoint from a user's profile
- */
-export async function getRecipientZapEndpoint(profile: NostrEvent): Promise<string | null> {
-  return getZapEndpoint(profile)
 }
 
 /**
@@ -101,13 +94,6 @@ export async function requestInvoice(
   }
 
   return data.pr
-}
-
-/**
- * Parse the amount from a bolt11 invoice
- */
-export function getInvoiceAmount(bolt11: string): number {
-  return getSatoshisAmountFromBolt11(bolt11)
 }
 
 /**

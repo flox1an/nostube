@@ -137,6 +137,12 @@ export function deriveServerName(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 }
 
+export function withHttpsScheme(url: string): string {
+  const trimmed = url.trim()
+  if (!trimmed || trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
+  return `https://${trimmed}`
+}
+
 /**
  * Every configured Blossom server, flat. The upload strategy (`planUpload`) decides which of
  * them receive the file and which copy it, so the user never tags servers by hand.

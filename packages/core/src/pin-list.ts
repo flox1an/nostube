@@ -17,7 +17,7 @@ export function parsePinRefs(tags: string[][]): PinRef[] {
 }
 
 /** NIP-01: newest timestamp wins; equal timestamps use the lowest event ID. */
-export function newestPinList(events: NostrEvent[]): NostrEvent | undefined {
+export function newestEvent(events: NostrEvent[]): NostrEvent | undefined {
   return events.reduce<NostrEvent | undefined>(
     (latest, event) =>
       !latest ||
@@ -33,7 +33,7 @@ export async function loadPinList(pool: RelayPool, relays: string[], pubkey: str
   const events = await lastValueFrom(
     pool.request(relays, [{ kinds: [10001], authors: [pubkey], limit: 1 }]).pipe(toArray())
   )
-  return newestPinList(events)
+  return newestEvent(events)
 }
 
 /** Replace only resolved video pins being edited; retain notes, unknown pins and metadata. */

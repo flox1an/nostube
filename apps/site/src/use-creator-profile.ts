@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { lastValueFrom, toArray } from 'rxjs'
 import type { NostubeClient } from '@nostube/core/client'
 import type { InstanceConfig } from '@nostube/core/instance-config'
+import { newestEvent } from '@nostube/core/pin-list'
 
 export interface CreatorProfile {
   name?: string
@@ -25,7 +26,7 @@ export function useCreatorProfile(
     ])
     lastValueFrom(request.pipe(toArray()), { defaultValue: [] })
       .then(events => {
-        const newest = [...events].sort((a, b) => b.created_at - a.created_at)[0]
+        const newest = newestEvent(events)
         if (cancelled || !newest) return
         try {
           const content = JSON.parse(newest.content) as Record<string, unknown>

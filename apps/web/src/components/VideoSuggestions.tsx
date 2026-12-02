@@ -9,9 +9,9 @@ import {
   isAudioVideo,
   isYouTubeVideo,
 } from '@nostube/core/video-event'
+import { formatDuration } from '@nostube/core/formatDuration'
 import { buildDesktopPlayerUrl, buildVideoPath, formatVideoTitle } from '@/utils/video-utils'
 import { getKindsForType, type VideoType } from '@nostube/core/video-types'
-import { formatDistance } from 'date-fns/formatDistance'
 import { Skeleton } from '@nostube/widgets/components/skeleton'
 import { useReportedPubkeys, useProfile, useAppContext, useReadRelays } from '@/hooks'
 import { useImageCascade } from '@nostube/widgets/hooks/useImageCascade'
@@ -32,29 +32,20 @@ import audioFallback from '@nostube/widgets/assets/audio-fallback.webp'
 import { type TimelessFilter } from 'applesauce-loaders'
 import { logSubscriptionCreated, logSubscriptionClosed } from '@/lib/relay-debug'
 import { UserAvatar } from '@nostube/widgets/components/UserAvatar'
-import { getDateLocale } from '@/lib/date-locale'
+import { formatAgo, getDateLocale } from '@/lib/date-locale'
 import { useSearchRecommendations } from '@/hooks/useSearchRecommendations'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { isNSFWAuthor } from '@nostube/core/nsfw-authors'
 import type { RecommendationVideo } from '@/types/recommendation'
 
-function formatDuration(seconds: number): string {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const remainingSeconds = seconds % 60
-
-  if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`
-  }
-  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
-}
-
 const VideoSuggestionItem = React.memo(function VideoSuggestionItem({
   video,
   blurred,
+  recommendation,
 }: {
-  video: VideoEvent
+  video: VideoEvent | RecommendationVideo
   blurred: boolean
+  recommendation: boolean
 }) {
   const { t, i18n } = useTranslation()
   const dateLocale = getDateLocale(i18n.language)
@@ -63,16 +54,18 @@ const VideoSuggestionItem = React.memo(function VideoSuggestionItem({
   const authorPicture = metadata?.picture
   const isAudio = video.mediaType === 'audio'
   const desktopWindowCoordinator = useDesktopWindowCoordinator()
-  const publishDate = getPublishDate(video)
+  const publishDate = video.published_at ?? video.created_at
   const displayTitle = formatVideoTitle(video.title, {
-    description: video.description,
+    description: !recommendation && 'description' in video ? video.description : undefined,
     authorName: name,
     publishDate,
     dateLocale,
     t,
   })
   const cascade = useImageCascade({
-    src: video.images?.[0],
+    src: recommendation
+      ? (video.thumbnailVariants?.[0]?.url ?? video.images?.[0])
+      : video.images?.[0],
     videoUrl: video.urls?.[0],
     variant: 'preview',
     authorPubkey: video.pubkey,
@@ -168,136 +161,7 @@ const VideoSuggestionItem = React.memo(function VideoSuggestionItem({
             <div className="text-xs text-muted-foreground truncate">{name}</div>
           </div>
           <div className="text-xs text-muted-foreground mt-1">
-            {formatDistance(new Date(getPublishDate(video) * 1000), new Date(), {
-              addSuffix: true,
-              locale: dateLocale,
-            })}
-          </div>
-        </div>
-      </div>
-    </DesktopVideoLink>
-  )
-})
-
-const RecommendationVideoSuggestionItem = React.memo(function RecommendationVideoSuggestionItem({
-  video,
-  blurred,
-}: {
-  video: RecommendationVideo
-  blurred: boolean
-}) {
-  const { t, i18n } = useTranslation()
-  const dateLocale = getDateLocale(i18n.language)
-  const metadata = useProfile({ pubkey: video.pubkey })
-  const name = metadata?.display_name || metadata?.name || video.pubkey.slice(0, 8)
-  const authorPicture = metadata?.picture
-  const primaryImage = video.thumbnailVariants?.[0]?.url ?? video.images?.[0]
-  const videoUrl = video.urls?.[0]
-  const isAudio = video.mediaType === 'audio'
-  const desktopWindowCoordinator = useDesktopWindowCoordinator()
-  const displayTitle = formatVideoTitle(video.title, {
-    authorName: name,
-    publishDate: video.published_at ?? video.created_at,
-    dateLocale,
-    t,
-  })
-  const cascade = useImageCascade({
-    src: primaryImage,
-    videoUrl,
-    variant: 'preview',
-    authorPubkey: video.pubkey,
-  })
-
-  const displaySrc = cascade.src ?? (isAudio ? audioFallback : null)
-  const usingFallback = !cascade.src && displaySrc !== null
-  const [fallbackLoaded, setFallbackLoaded] = useState(false)
-  const thumbnailLoaded = usingFallback ? fallbackLoaded : cascade.loaded
-  const heldThumbnail = usingFallback ? null : cascade.loadedSrc
-
-  const blurhashPlaceholder = useMemo(() => {
-    const blurhash = video.thumbnailVariants?.[0]?.blurhash
-    return blurHashToDataURL(blurhash)
-  }, [video.thumbnailVariants])
-
-  const handleThumbnailLoad = () => {
-    if (usingFallback) setFallbackLoaded(true)
-    else cascade.onLoad()
-  }
-
-  const publishDate = video.published_at ?? video.created_at
-  const linkTo = buildVideoPath(video.link, video.type === 'shorts' ? 'shorts' : 'video')
-  const desktopPlayerRoute = video.type === 'shorts' ? undefined : buildDesktopPlayerUrl(video.link)
-
-  return (
-    <DesktopVideoLink
-      to={linkTo}
-      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      desktopCoordinator={desktopWindowCoordinator}
-      desktopRoute={desktopPlayerRoute}
-    >
-      <div className="relative flex gap-3 px-2 py-1.5">
-        <div className="thumb-frame w-40 xl:w-48 2xl:w-64 aspect-video shrink-0 bg-muted">
-          {!thumbnailLoaded &&
-            (heldThumbnail ? (
-              <img
-                src={heldThumbnail}
-                alt=""
-                aria-hidden="true"
-                className={cn('w-full h-full object-cover absolute inset-0', blurred && 'blur-lg')}
-              />
-            ) : blurhashPlaceholder ? (
-              <img
-                src={blurhashPlaceholder}
-                alt=""
-                aria-hidden="true"
-                className="w-full h-full object-cover absolute inset-0"
-              />
-            ) : (
-              <Skeleton className="w-full h-full absolute inset-0" />
-            ))}
-          {displaySrc && (
-            <img
-              src={displaySrc}
-              loading="lazy"
-              alt={displayTitle}
-              referrerPolicy="no-referrer"
-              className={cn('w-full h-full object-cover', blurred && 'blur-lg')}
-              onError={cascade.onError}
-              onLoad={handleThumbnailLoad}
-            />
-          )}
-          {blurred && (
-            <div className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs font-semibold text-white drop-shadow-lg">
-              {t('contentSafety.warning.title')}
-            </div>
-          )}
-          <PlayProgressBar videoId={video.id} duration={video.duration} />
-          {video.duration > 0 && (
-            <div className="absolute bottom-1 right-1 bg-black/50 text-white px-1 rounded text-xs">
-              {formatDuration(video.duration)}
-            </div>
-          )}
-        </div>
-        <div className="relative min-w-0 flex-1">
-          <div className="text-sm font-semibold leading-5 tracking-[-0.01em] line-clamp-3">
-            {displayTitle}
-          </div>
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <span aria-hidden="true" className="shrink-0">
-              <UserAvatar
-                picture={authorPicture}
-                pubkey={video.pubkey}
-                name={name}
-                className="h-4 w-4"
-              />
-            </span>
-            <div className="text-xs text-muted-foreground truncate">{name}</div>
-          </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {formatDistance(new Date(publishDate * 1000), new Date(), {
-              addSuffix: true,
-              locale: dateLocale,
-            })}
+            {formatAgo(publishDate, dateLocale)}
           </div>
         </div>
       </div>
@@ -494,41 +358,27 @@ function VideoSuggestionsContent({
   const globalSuggestions = useMemo(() => rawGlobalSuggestions ?? [], [rawGlobalSuggestions])
 
   const suggestions = useMemo(() => {
-    // Process author videos separately
-    const authorVideos: VideoEvent[] = []
-    for (const event of authorSuggestions) {
-      const processed = processEvent(
-        event,
-        readRelays,
-        config.blossomServers,
-        presetContent.nsfwPubkeys
-      )
-      if (
-        processed &&
-        ((config.showYouTubeContent ?? true) || !isYouTubeVideo(processed)) &&
-        ((config.showAudioContent ?? true) || !isAudioVideo(processed))
-      ) {
-        authorVideos.push(processed)
+    const processSuggestions = (events: typeof authorSuggestions) => {
+      const videos: VideoEvent[] = []
+      for (const event of events) {
+        const processed = processEvent(
+          event,
+          readRelays,
+          config.blossomServers,
+          presetContent.nsfwPubkeys
+        )
+        if (
+          processed &&
+          ((config.showYouTubeContent ?? true) || !isYouTubeVideo(processed)) &&
+          ((config.showAudioContent ?? true) || !isAudioVideo(processed))
+        ) {
+          videos.push(processed)
+        }
       }
+      return videos
     }
-
-    // Process global videos separately
-    const globalVideos: VideoEvent[] = []
-    for (const event of globalSuggestions) {
-      const processed = processEvent(
-        event,
-        readRelays,
-        config.blossomServers,
-        presetContent.nsfwPubkeys
-      )
-      if (
-        processed &&
-        ((config.showYouTubeContent ?? true) || !isYouTubeVideo(processed)) &&
-        ((config.showAudioContent ?? true) || !isAudioVideo(processed))
-      ) {
-        globalVideos.push(processed)
-      }
-    }
+    const authorVideos = processSuggestions(authorSuggestions)
+    const globalVideos = processSuggestions(globalSuggestions)
 
     // Filter each section separately
     const filteredAuthor = filterVideoSuggestions(authorVideos, {
@@ -591,22 +441,8 @@ function VideoSuggestionsContent({
   // Fade in only when scores arrived after a delay (not cached from the start)
   const shouldFadeIn = !hadScoresOnMount && scoresReady
 
-  const trustedServiceVideos = useMemo(
-    () =>
-      filteredServiceVideos?.filter(v =>
-        passesTrustFilter({
-          authorPubkey: v.pubkey,
-          currentUserPubkey: user?.pubkey,
-          followedPubkeys: followedSet,
-          personalScore: personalScores.get(v.pubkey),
-          globalScore: globalScores.get(v.pubkey),
-        })
-      ) ?? null,
-    [filteredServiceVideos, personalScores, globalScores, followedSet, user]
-  )
-
-  const filteredSuggestions = useMemo(() => {
-    return suggestions.filter(v =>
+  const { trustedServiceVideos, filteredSuggestions } = useMemo(() => {
+    const isTrusted = (v: { pubkey: string }) =>
       passesTrustFilter({
         authorPubkey: v.pubkey,
         currentUserPubkey: user?.pubkey,
@@ -614,8 +450,11 @@ function VideoSuggestionsContent({
         personalScore: personalScores.get(v.pubkey),
         globalScore: globalScores.get(v.pubkey),
       })
-    )
-  }, [suggestions, personalScores, globalScores, followedSet, user])
+    return {
+      trustedServiceVideos: filteredServiceVideos?.filter(isTrusted) ?? null,
+      filteredSuggestions: suggestions.filter(isTrusted),
+    }
+  }, [filteredServiceVideos, suggestions, personalScores, globalScores, followedSet, user])
 
   const showLoadingSkeletons =
     (isLoadingService && filteredServiceVideos === null && !servicePresetUnavailable) ||
@@ -626,14 +465,10 @@ function VideoSuggestionsContent({
   // Use service results when available, fall back to relay-based suggestions
   const useServiceResults = filteredServiceVideos !== null
 
-  const { sameCreator: sameCreatorService, general: generalService } = partitionSuggestions(
-    trustedServiceVideos ?? [],
-    authorPubkey
-  )
-  const { sameCreator: sameCreatorRelay, general: generalRelay } = partitionSuggestions(
-    filteredSuggestions,
-    authorPubkey
-  )
+  const visibleSuggestions: (VideoEvent | RecommendationVideo)[] = useServiceResults
+    ? (trustedServiceVideos ?? [])
+    : filteredSuggestions
+  const { sameCreator, general } = partitionSuggestions(visibleSuggestions, authorPubkey)
   const authorLabel = authorDisplayName || authorPubkey?.slice(0, 8) || ''
   // 'warning' mode: blur flagged videos (explicit tag, server annotation, or preset NSFW author).
   const isBlurred = (v: { pubkey: string; contentWarning?: string | null }) =>
@@ -648,43 +483,7 @@ function VideoSuggestionsContent({
     >
       {showLoadingSkeletons ? (
         Array.from({ length: 10 }).map((_, i) => <VideoSuggestionItemSkeleton key={i} />)
-      ) : useServiceResults ? (
-        trustedServiceVideos!.length > 0 ? (
-          <>
-            {sameCreatorService.length > 0 && (
-              <SuggestionsHeading>
-                {t('video.suggestionsHeading.fromCreator', {
-                  name: authorLabel,
-                  defaultValue: 'More from {{name}}',
-                })}
-              </SuggestionsHeading>
-            )}
-            {sameCreatorService.map(video => (
-              <RecommendationVideoSuggestionItem
-                key={video.id}
-                video={video}
-                blurred={isBlurred(video)}
-              />
-            ))}
-            {generalService.length > 0 && (
-              <SuggestionsHeading>
-                {t('video.suggestionsHeading.explore', { defaultValue: 'Keep exploring' })}
-              </SuggestionsHeading>
-            )}
-            {generalService.map(video => (
-              <RecommendationVideoSuggestionItem
-                key={video.id}
-                video={video}
-                blurred={isBlurred(video)}
-              />
-            ))}
-          </>
-        ) : (
-          <div className="px-3 py-8 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-1">
-            {t('video.noSuggestions', 'No suggestions yet.')}
-          </div>
-        )
-      ) : servicePresetUnavailable ? (
+      ) : !useServiceResults && servicePresetUnavailable ? (
         <div className="px-3 py-8 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-1">
           <p className="font-semibold text-destructive">
             {t('video.presetUnavailable', 'Safety configuration unavailable')}
@@ -693,9 +492,9 @@ function VideoSuggestionsContent({
             {t('video.presetUnavailableDescription', 'Recommendations may not be fully filtered.')}
           </p>
         </div>
-      ) : filteredSuggestions.length > 0 ? (
+      ) : visibleSuggestions.length > 0 ? (
         <>
-          {sameCreatorRelay.length > 0 && (
+          {sameCreator.length > 0 && (
             <SuggestionsHeading>
               {t('video.suggestionsHeading.fromCreator', {
                 name: authorLabel,
@@ -703,16 +502,26 @@ function VideoSuggestionsContent({
               })}
             </SuggestionsHeading>
           )}
-          {sameCreatorRelay.map(video => (
-            <VideoSuggestionItem key={video.id} video={video} blurred={isBlurred(video)} />
+          {sameCreator.map(video => (
+            <VideoSuggestionItem
+              key={`${useServiceResults ? 'service' : 'relay'}:${video.id}`}
+              video={video}
+              blurred={isBlurred(video)}
+              recommendation={useServiceResults}
+            />
           ))}
-          {generalRelay.length > 0 && (
+          {general.length > 0 && (
             <SuggestionsHeading>
               {t('video.suggestionsHeading.explore', { defaultValue: 'Keep exploring' })}
             </SuggestionsHeading>
           )}
-          {generalRelay.map(video => (
-            <VideoSuggestionItem key={video.id} video={video} blurred={isBlurred(video)} />
+          {general.map(video => (
+            <VideoSuggestionItem
+              key={`${useServiceResults ? 'service' : 'relay'}:${video.id}`}
+              video={video}
+              blurred={isBlurred(video)}
+              recommendation={useServiceResults}
+            />
           ))}
         </>
       ) : (

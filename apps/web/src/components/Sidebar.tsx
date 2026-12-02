@@ -26,6 +26,26 @@ export function Sidebar({ mode = 'auto' }: { mode?: 'drawer' | 'inline' | 'auto'
     }
   }
 
+  const renderNavItems = (items: typeof navigationItems) =>
+    items.map(item => {
+      const isActive = location.pathname === item.href.split('?')[0]
+      return (
+        <Link
+          key={item.id}
+          to={item.href}
+          onClick={handleItemClick}
+          aria-current={isActive ? 'page' : undefined}
+          className={cn(
+            'flex items-center gap-4 py-2 px-3 rounded-lg transition-colors',
+            isActive ? 'bg-accent' : 'hover:bg-accent'
+          )}
+        >
+          <item.icon className="h-5 w-5" />
+          <span className="font-medium">{item.label}</span>
+        </Link>
+      )
+    })
+
   return (
     <aside
       className={cn(
@@ -59,26 +79,7 @@ export function Sidebar({ mode = 'auto' }: { mode?: 'drawer' | 'inline' | 'auto'
             </Link>
           </div>
         )}
-        <nav className="px-2">
-          {navigationItems.map(item => {
-            const isActive = location.pathname === item.href.split('?')[0]
-            return (
-              <Link
-                key={item.id}
-                to={item.href}
-                onClick={handleItemClick}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'flex items-center gap-4 py-2 px-3 rounded-lg transition-colors',
-                  isActive ? 'bg-accent' : 'hover:bg-accent'
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                <span className="font-medium">{item.label}</span>
-              </Link>
-            )
-          })}
-        </nav>
+        <nav className="px-2">{renderNavItems(navigationItems)}</nav>
 
         {libraryItems.length > 0 && (
           <>
@@ -86,26 +87,7 @@ export function Sidebar({ mode = 'auto' }: { mode?: 'drawer' | 'inline' | 'auto'
             <h2 className="text-xs font-semibold uppercase text-muted-foreground px-4 mb-2">
               {t('navigation.library')}
             </h2>
-            <nav className="px-2">
-              {libraryItems.map(item => {
-                const isActive = location.pathname === item.href.split('?')[0]
-                return (
-                  <Link
-                    key={item.id}
-                    to={item.href}
-                    onClick={handleItemClick}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center gap-4 py-2 px-3 rounded-lg transition-colors',
-                      isActive ? 'bg-accent' : 'hover:bg-accent'
-                    )}
-                  >
-                    <item.icon className="h-5 w-5" />
-                    <span className="font-medium">{item.label}</span>
-                  </Link>
-                )
-              })}
-            </nav>
+            <nav className="px-2">{renderNavItems(libraryItems)}</nav>
           </>
         )}
 
@@ -113,26 +95,7 @@ export function Sidebar({ mode = 'auto' }: { mode?: 'drawer' | 'inline' | 'auto'
         <h2 className="text-xs font-semibold uppercase text-muted-foreground px-4 mb-2">
           {t('navigation.configuration')}
         </h2>
-        <nav className="px-2">
-          {configurationItems.map(item => {
-            const isActive = location.pathname === item.href.split('?')[0]
-            return (
-              <Link
-                key={item.id}
-                to={item.href}
-                onClick={handleItemClick}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'flex items-center gap-4 py-2 px-3 rounded-lg transition-colors',
-                  isActive ? 'bg-accent' : 'hover:bg-accent'
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                <span className="font-medium">{item.label}</span>
-              </Link>
-            )
-          })}
-        </nav>
+        <nav className="px-2">{renderNavItems(configurationItems)}</nav>
       </div>
     </aside>
   )

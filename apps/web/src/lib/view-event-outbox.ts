@@ -1,4 +1,5 @@
 import type { NostrEvent } from 'nostr-tools'
+import { createDatabaseOpener, idbTx } from './idb'
 import type { ViewEventSource, ViewSegment } from './view-events'
 
 const DB_NAME = 'nostube-view-event-outbox'
@@ -44,47 +45,19 @@ export interface EnqueueViewEventOptions {
 
 // ─── IDB helpers ─────────────────────────────────────────────────────────────
 
-let dbPromise: Promise<IDBDatabase> | null = null
-
-function openDB(): Promise<IDBDatabase> {
-  if (dbPromise) return dbPromise
-
-  const { promise, resolve, reject } = Promise.withResolvers<IDBDatabase>()
-  dbPromise = promise
-
-  const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-  request.onupgradeneeded = () => {
-    const db = request.result
+const openDB = createDatabaseOpener(
+  DB_NAME,
+  DB_VERSION,
+  db => {
     if (!db.objectStoreNames.contains(STORE_NAME)) {
       const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' })
       store.createIndex('viewerPubkey_status', ['viewerPubkey', 'status'], { unique: false })
       store.createIndex('createdAt', 'createdAt', { unique: false })
       store.createIndex('videoId', 'videoId', { unique: false })
     }
-  }
-
-  request.onsuccess = () => resolve(request.result)
-  request.onerror = () => {
-    dbPromise = null
-    reject(request.error ?? new Error('IDB open failed'))
-  }
-
-  return promise
-}
-
-/** Open a read-write transaction and return the store + a promise that settles on commit/abort. */
-function idbTx(
-  db: IDBDatabase,
-  mode: IDBTransactionMode
-): { store: IDBObjectStore; done: Promise<void> } {
-  const { promise: done, resolve, reject } = Promise.withResolvers<void>()
-  const tx = db.transaction(STORE_NAME, mode)
-  tx.oncomplete = () => resolve()
-  tx.onerror = () => reject(tx.error ?? new Error('IDB transaction error'))
-  tx.onabort = () => reject(tx.error ?? new Error('IDB transaction aborted'))
-  return { store: tx.objectStore(STORE_NAME), done }
-}
+  },
+  { synchronousOpen: true, openError: 'IDB open failed' }
+)
 
 // ─── Public API ──────────────────────────────────────────────────────────────
 
@@ -116,7 +89,7 @@ export async function enqueueViewEvent(options: EnqueueViewEventOptions): Promis
       updatedAt: now,
     }
 
-    const { store, done } = idbTx(db, 'readwrite')
+    const { store, done } = idbTx(db, STORE_NAME, 'readwrite')
     store.put(pending)
     await done
   } catch (error) {
@@ -133,7 +106,7 @@ export async function enqueueViewEvent(options: EnqueueViewEventOptions): Promis
 export async function getRetryableEvents(viewerPubkey: string): Promise<PendingViewEvent[]> {
   try {
     const db = await openDB()
-    const { store, done } = idbTx(db, 'readonly')
+    const { store, done } = idbTx(db, STORE_NAME, 'readonly')
     const results: PendingViewEvent[] = []
     // Range covers every status value for this user; filter publishing out below.
     const range = IDBKeyRange.bound([viewerPubkey, ''], [viewerPubkey, '\uffff'])
@@ -157,7 +130,7 @@ export async function getRetryableEvents(viewerPubkey: string): Promise<PendingV
 export async function markPublishing(id: string): Promise<void> {
   try {
     const db = await openDB()
-    const { store, done } = idbTx(db, 'readwrite')
+    const { store, done } = idbTx(db, STORE_NAME, 'readwrite')
     const req = store.get(id)
     req.onsuccess = () => {
       if (req.result) {
@@ -178,7 +151,7 @@ export async function markPublishing(id: string): Promise<void> {
 export async function markFailed(id: string, error: string): Promise<void> {
   try {
     const db = await openDB()
-    const { store, done } = idbTx(db, 'readwrite')
+    const { store, done } = idbTx(db, STORE_NAME, 'readwrite')
     const req = store.get(id)
     req.onsuccess = () => {
       if (req.result) {
@@ -207,7 +180,7 @@ export async function markFailed(id: string, error: string): Promise<void> {
 export async function deleteById(id: string): Promise<void> {
   try {
     const db = await openDB()
-    const { store, done } = idbTx(db, 'readwrite')
+    const { store, done } = idbTx(db, STORE_NAME, 'readwrite')
     store.delete(id)
     await done
   } catch (error) {
@@ -222,7 +195,7 @@ export async function deleteById(id: string): Promise<void> {
 export async function resetPublishingToPending(viewerPubkey: string): Promise<void> {
   try {
     const db = await openDB()
-    const { store, done } = idbTx(db, 'readwrite')
+    const { store, done } = idbTx(db, STORE_NAME, 'readwrite')
     const range = IDBKeyRange.only([viewerPubkey, 'publishing'])
     const req = store.index('viewerPubkey_status').openCursor(range)
     req.onsuccess = () => {

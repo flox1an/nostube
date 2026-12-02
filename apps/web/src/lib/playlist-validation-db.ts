@@ -19,6 +19,8 @@
  *   removed).
  */
 
+import { createDatabaseOpener, withTransaction } from './idb'
+
 const DB_NAME = 'nostube-playlist-validation'
 const DB_VERSION = 1
 const STORE_NAME = 'validations'
@@ -50,34 +52,16 @@ export interface CachedValidation {
   ts: number
 }
 
-let dbPromise: Promise<IDBDatabase> | null = null
-
-function openDB(): Promise<IDBDatabase> {
-  if (dbPromise) return dbPromise
-
-  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB is not available in this environment'))
-      return
+const openDB = createDatabaseOpener(
+  DB_NAME,
+  DB_VERSION,
+  db => {
+    if (!db.objectStoreNames.contains(STORE_NAME)) {
+      db.createObjectStore(STORE_NAME, { keyPath: 'address' })
     }
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'address' })
-      }
-    }
-
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => {
-      dbPromise = null
-      reject(request.error)
-    }
-  })
-
-  return dbPromise
-}
+  },
+  { guard: true }
+)
 
 function isFresh(entry: StoredEntry, now: number): boolean {
   const ttl = entry.status === 'clean' ? TTL_CLEAN_MS : TTL_UNSAFE_MS
@@ -140,15 +124,11 @@ export async function setCached(
   try {
     const db = await openDB()
     const now = Date.now()
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      const store = tx.objectStore(STORE_NAME)
+    await withTransaction(db, STORE_NAME, 'readwrite', store => {
       for (const { address, eventId, status } of entries) {
         const stored: StoredEntry = { address, eventId, status, ts: now }
         store.put(stored)
       }
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
     })
   } catch {
     // best-effort

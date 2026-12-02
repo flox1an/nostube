@@ -9,6 +9,7 @@ import { EventPreview } from './EventPreview'
 import { Button } from '@nostube/widgets/components/button'
 import { useScrollDirection } from '@/hooks/useScrollDirection'
 import { PublishButton } from './PublishButton'
+import { formatTimestamp } from '@nostube/core/format-utils'
 
 interface PreviewEvent {
   kind: number
@@ -46,16 +47,6 @@ export interface UploadPublishPanelProps {
   uploadInProgress: boolean
   /** The upload or processing failed and no video file exists yet. */
   uploadFailed: boolean
-}
-
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = Math.floor(seconds % 60)
-  if (h > 0) {
-    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  }
-  return `${m}:${String(s).padStart(2, '0')}`
 }
 
 interface ChecklistRowProps {
@@ -143,7 +134,7 @@ export function UploadPublishPanel({
   }, [thumbnailBlob, thumbnailSrc])
 
   const rawDuration = originalVideoInfo?.duration ?? videos[0]?.duration
-  const durationLabel = rawDuration != null ? formatDuration(rawDuration) : undefined
+  const durationLabel = rawDuration != null ? formatTimestamp(rawDuration) : undefined
 
   // What still stands between the user and Publish: shown on the mobile bar.
   const { scrollDirection, isAtTop } = useScrollDirection()

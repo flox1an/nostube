@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { finalizeEvent, generateSecretKey } from 'nostr-tools'
-import { newestPinList, replaceVideoPins } from './pin-list'
+import { newestEvent, replaceVideoPins } from './pin-list'
 
 describe('video pins', () => {
   it('reorders controlled videos without erasing notes, unresolved pins or metadata', () => {
@@ -40,10 +40,10 @@ describe('video pins', () => {
       finalizeEvent({ kind: 10001, created_at: time, tags, content: '' }, key)
     const old = event(1, [['e', 'video']])
     const empty = event(2, [])
-    expect(newestPinList([empty, old])).toBe(empty)
+    expect(newestEvent([empty, old])).toBe(empty)
     const sameTime = event(2, [['e', 'other']])
     const expected = empty.id < sameTime.id ? empty : sameTime
-    expect(newestPinList([empty, sameTime])).toBe(expected)
-    expect(newestPinList([sameTime, empty])).toBe(expected)
+    expect(newestEvent([empty, sameTime])).toBe(expected)
+    expect(newestEvent([sameTime, empty])).toBe(expected)
   })
 })

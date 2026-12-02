@@ -36,6 +36,17 @@ const FEED_MAX: usize = 100;
 const RSS_PATH: &str = "/feed.xml";
 const ATOM_PATH: &str = "/atom.xml";
 
+pub(crate) fn no_cache(mime: &str, body: impl IntoResponse) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
 /// The part of the public config (`/api/config`) these pages need.
 #[derive(Deserialize)]
 struct Public {
@@ -206,14 +217,7 @@ pub async fn sitemap(relay: &Relay, public: &[u8]) -> Response {
         xml.push_str("</url>\n");
     }
     xml.push_str("</urlset>\n");
-    (
-        [
-            (header::CONTENT_TYPE, "application/xml; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-        ],
-        xml,
-    )
-        .into_response()
+    no_cache("application/xml; charset=utf-8", xml)
 }
 
 /// `/robots.txt`: everything may be crawled; points to the sitemap.
@@ -225,14 +229,7 @@ pub fn robots(public: &[u8]) -> Response {
         "User-agent: *\nDisallow:\n\nSitemap: {}/sitemap.xml\n",
         p.origin
     );
-    (
-        [
-            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-        ],
-        text,
-    )
-        .into_response()
+    no_cache("text/plain; charset=utf-8", text)
 }
 
 /// `/feed.xml` (RSS 2.0) and `/atom.xml` (Atom): the newest shown videos of the creators, newest
@@ -264,14 +261,7 @@ pub async fn feed(relay: &Relay, public: &[u8], atom: bool) -> Response {
     } else {
         (rss_feed(&p, &videos), "application/rss+xml")
     };
-    (
-        [
-            (header::CONTENT_TYPE, format!("{mime}; charset=utf-8")),
-            (header::CACHE_CONTROL, "no-cache".to_owned()),
-        ],
-        xml,
-    )
-        .into_response()
+    no_cache(&format!("{mime}; charset=utf-8"), xml)
 }
 
 /// The file's absolute URL, MIME type and size in bytes (0 when unknown: RSS requires a length).
@@ -707,7 +697,7 @@ fn inject(shell: &str, head: &str) -> String {
 }
 
 /// Text escaped for HTML and XML text and quoted attributes.
-struct Esc<'a>(&'a str);
+pub(crate) struct Esc<'a>(pub(crate) &'a str);
 
 impl fmt::Display for Esc<'_> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {

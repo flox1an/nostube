@@ -43,10 +43,6 @@ export function useDialogState<T = undefined>(initialOpen = false) {
     setData(undefined)
   }, [])
 
-  const toggle = useCallback(() => {
-    setOpen(prev => !prev)
-  }, [])
-
   const openWith = useCallback((item: T) => {
     setData(item)
     setOpen(true)
@@ -68,13 +64,9 @@ export function useDialogState<T = undefined>(initialOpen = false) {
     openDialog,
     /** Close the dialog and clear data */
     closeDialog,
-    /** Toggle open state */
-    toggle,
     /** Open dialog with associated data */
     openWith,
     /** Data passed via openWith */
     data,
-    /** Clear data without closing */
-    clearData: () => setData(undefined),
   }
 }

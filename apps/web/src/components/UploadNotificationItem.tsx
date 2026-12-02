@@ -1,8 +1,19 @@
-import { formatDistance } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, AlertCircle, Upload, Video } from 'lucide-react'
 import type { UploadNotification } from '../types/notification'
-import { getDateLocale } from '../lib/date-locale'
+import { formatAgo, getDateLocale } from '../lib/date-locale'
+import { NotificationRow } from './NotificationRow'
+
+const iconStyles: Record<string, { Icon: typeof Video; bgColor: string; iconColor: string }> = {
+  upload_complete: { Icon: Upload, bgColor: 'bg-green-500/10', iconColor: 'text-green-500' },
+  transcode_complete: {
+    Icon: CheckCircle2,
+    bgColor: 'bg-green-500/10',
+    iconColor: 'text-green-500',
+  },
+  upload_error: { Icon: AlertCircle, bgColor: 'bg-red-500/10', iconColor: 'text-red-500' },
+  transcode_error: { Icon: AlertCircle, bgColor: 'bg-red-500/10', iconColor: 'text-red-500' },
+}
 
 interface UploadNotificationItemProps {
   notification: UploadNotification
@@ -12,45 +23,15 @@ interface UploadNotificationItemProps {
 export function UploadNotificationItem({ notification, onClick }: UploadNotificationItemProps) {
   const { t, i18n } = useTranslation()
 
-  const relativeTime = formatDistance(new Date(notification.timestamp * 1000), new Date(), {
-    addSuffix: true,
-    locale: getDateLocale(i18n.language),
-  })
+  const relativeTime = formatAgo(notification.timestamp, getDateLocale(i18n.language))
 
-  // Get icon and colors based on notification type
-  const getIconAndStyle = () => {
-    switch (notification.type) {
-      case 'upload_complete':
-        return {
-          icon: <Upload className="h-4 w-4" />,
-          bgColor: 'bg-green-500/10',
-          iconColor: 'text-green-500',
-        }
-      case 'transcode_complete':
-        return {
-          icon: <CheckCircle2 className="h-4 w-4" />,
-          bgColor: 'bg-green-500/10',
-          iconColor: 'text-green-500',
-        }
-      case 'upload_error':
-        return {
-          icon: <AlertCircle className="h-4 w-4" />,
-          bgColor: 'bg-red-500/10',
-          iconColor: 'text-red-500',
-        }
-      case 'transcode_error':
-        return {
-          icon: <AlertCircle className="h-4 w-4" />,
-          bgColor: 'bg-red-500/10',
-          iconColor: 'text-red-500',
-        }
-      default:
-        return {
-          icon: <Video className="h-4 w-4" />,
-          bgColor: 'bg-muted',
-          iconColor: 'text-muted-foreground',
-        }
-    }
+  const style = Object.prototype.hasOwnProperty.call(iconStyles, notification.type)
+    ? iconStyles[notification.type]
+    : undefined
+  const { Icon, bgColor, iconColor } = style ?? {
+    Icon: Video,
+    bgColor: 'bg-muted',
+    iconColor: 'text-muted-foreground',
   }
 
   // Get message based on notification type
@@ -74,38 +55,28 @@ export function UploadNotificationItem({ notification, onClick }: UploadNotifica
     }
   }
 
-  const { icon, bgColor, iconColor } = getIconAndStyle()
-
   return (
-    <button
+    <NotificationRow
       onClick={() => onClick(notification)}
-      className={`w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors ${
-        notification.read ? 'opacity-60' : ''
-      }`}
-    >
-      <div className="flex gap-3">
+      read={notification.read}
+      relativeTime={relativeTime}
+      leading={
         <div
           className={`h-8 w-8 shrink-0 rounded-full ${bgColor} flex items-center justify-center ${iconColor}`}
         >
-          {icon}
+          <Icon className="h-4 w-4" />
         </div>
+      }
+    >
+      <p className="text-sm font-medium">{getMessage()}</p>
 
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium">{getMessage()}</p>
+      {notification.videoTitle && (
+        <p className="text-sm text-muted-foreground truncate mt-0.5">{notification.videoTitle}</p>
+      )}
 
-          {notification.videoTitle && (
-            <p className="text-sm text-muted-foreground truncate mt-0.5">
-              {notification.videoTitle}
-            </p>
-          )}
-
-          {notification.errorMessage && (
-            <p className="text-xs text-red-500 mt-0.5 line-clamp-2">{notification.errorMessage}</p>
-          )}
-
-          <p className="text-xs text-muted-foreground mt-1">{relativeTime}</p>
-        </div>
-      </div>
-    </button>
+      {notification.errorMessage && (
+        <p className="text-xs text-red-500 mt-0.5 line-clamp-2">{notification.errorMessage}</p>
+      )}
+    </NotificationRow>
   )
 }

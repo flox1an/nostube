@@ -1,9 +1,4 @@
-import type {
-  NotificationStorage,
-  VideoNotification,
-  ZapNotificationStorage,
-  ZapNotification,
-} from '../types/notification'
+import type { NotificationStorage, ZapNotificationStorage } from '../types/notification'
 import { PersistentCache } from './persistent-cache'
 
 // Notification history is user data: registered for namespacing, but not cleared
@@ -48,7 +43,7 @@ export function saveNotificationStorage(data: NotificationStorage): void {
   storage.set('current', data)
 }
 
-export function cleanupOldNotifications(notifications: VideoNotification[]): VideoNotification[] {
+export function cleanupOldNotifications<T extends { timestamp: number }>(notifications: T[]): T[] {
   const sevenDaysAgo = Date.now() / 1000 - SEVEN_DAYS_IN_SECONDS
   return notifications
     .filter(n => n.timestamp > sevenDaysAgo)
@@ -89,12 +84,4 @@ export function getZapNotificationStorage(): ZapNotificationStorage {
 
 export function saveZapNotificationStorage(data: ZapNotificationStorage): void {
   zapStorage.set('current', data)
-}
-
-export function cleanupOldZapNotifications(notifications: ZapNotification[]): ZapNotification[] {
-  const sevenDaysAgo = Date.now() / 1000 - SEVEN_DAYS_IN_SECONDS
-  return notifications
-    .filter(n => n.timestamp > sevenDaysAgo)
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .slice(0, 100)
 }

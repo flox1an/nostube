@@ -1,21 +1,15 @@
 import { VideoTimelinePage } from '@/components/VideoTimelinePage'
 import { useSubscriptionsVideos } from '@/hooks'
 import { Button } from '@nostube/widgets/components/button'
-import { appTitle, pageTitle } from '@nostube/core/instance-config'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useEffect } from 'react'
 
 export function SubscriptionsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  useEffect(() => {
-    document.title = pageTitle(`${t('navigation.subscriptions')}`)
-    return () => {
-      document.title = appTitle()
-    }
-  }, [t])
+  usePageTitle(`${t('navigation.subscriptions')}`)
 
   const {
     followedPubkeys,

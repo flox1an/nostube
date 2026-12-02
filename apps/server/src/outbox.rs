@@ -30,6 +30,7 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use tokio::task::JoinSet;
 
 use crate::config::Mirror;
+use crate::relay::now;
 
 /// The outbox table; created next to the relay tables (same file, same writer rules).
 pub const SCHEMA: &str = "
@@ -257,10 +258,6 @@ fn enqueue_deletes(
         .iter()
         .map(|target| add.query_row(params![target, hash, now], |r| r.get(0)))
         .collect()
-}
-
-fn now() -> i64 {
-    Timestamp::now().as_secs() as i64
 }
 
 /// The jobs the worker runs once due: cleanup, configured targets, explicit durable owner

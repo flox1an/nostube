@@ -5,10 +5,10 @@ import {
   getNotificationStorage,
   getZapNotificationStorage,
   saveZapNotificationStorage,
-  cleanupOldZapNotifications,
+  cleanupOldNotifications,
 } from '../lib/notification-storage'
 import { generateEventLink } from '../lib/nostr'
-import { getInvoiceAmount } from '@nostube/core/zap-utils'
+import { getSatoshisAmountFromBolt11 as getInvoiceAmount } from 'nostr-tools/nip57'
 import { useCurrentUser } from './useCurrentUser'
 import { useEventStore } from 'applesauce-react/hooks'
 import { relayPool } from '@/nostr/core'
@@ -16,6 +16,12 @@ import { useReadRelays } from './useReadRelays'
 import { ZAP_RELAYS } from '@/constants/relays'
 
 const POLL_INTERVAL_MS = 150000 // 2.5 minutes
+
+function saveNotifications(notifications: ZapNotification[]) {
+  const storage = getZapNotificationStorage()
+  storage.notifications = notifications
+  saveZapNotificationStorage(storage)
+}
 
 /**
  * Parse the zap request from a zap receipt to extract sender info
@@ -64,10 +70,7 @@ export function useZapNotifications() {
     setNotifications(prev => {
       const updated = prev.map(n => (n.id === notificationId ? { ...n, read: true } : n))
 
-      // Save to localStorage
-      const storage = getZapNotificationStorage()
-      storage.notifications = updated
-      saveZapNotificationStorage(storage)
+      saveNotifications(updated)
 
       return updated
     })
@@ -78,10 +81,7 @@ export function useZapNotifications() {
     setNotifications(prev => {
       const updated = prev.map(n => ({ ...n, read: true }))
 
-      // Save to localStorage
-      const storage = getZapNotificationStorage()
-      storage.notifications = updated
-      saveZapNotificationStorage(storage)
+      saveNotifications(updated)
 
       return updated
     })
@@ -273,7 +273,7 @@ export function useZapNotifications() {
         const merged = [...prev, ...toAdd]
 
         // Cleanup and save
-        const cleaned = cleanupOldZapNotifications(merged)
+        const cleaned = cleanupOldNotifications(merged)
         const storage = getZapNotificationStorage()
         storage.notifications = cleaned
         storage.lastFetchTime = Math.floor(Date.now() / 1000)
@@ -292,23 +292,6 @@ export function useZapNotifications() {
 
   // Store the latest fetchNotifications in a ref
   fetchNotificationsRef.current = fetchNotifications
-
-  // Sync read state across tabs
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'nostube_zap_notifications' && e.newValue) {
-        try {
-          const updated = JSON.parse(e.newValue)
-          setNotifications(updated.notifications)
-        } catch (error) {
-          console.error('Failed to sync zap notifications:', error)
-        }
-      }
-    }
-
-    window.addEventListener('storage', handleStorageChange)
-    return () => window.removeEventListener('storage', handleStorageChange)
-  }, [])
 
   // Start polling when user is logged in
   // Use pubkey (stable string) not the user object (new reference every render)

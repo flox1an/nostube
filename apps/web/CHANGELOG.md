@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.99] - 2026-12-02
+
+### Changed
+
+- Leaner code, same behaviour: shared helpers for lazy routes and page titles, one suggestion item, one notification row, one IndexedDB wrapper, one people-search implementation and one server-availability check; the server shares its atomic file writes, no-cache responses, HTML escaping and admin error handling.
+- Dependencies upgraded to the latest minor and patch releases (npm and Cargo).
+
+### Removed
+
+- Dead code: the unused legacy settings routes and pages, `NoteContent`, unused Blossom size helpers and login methods in `useCurrentUser`, and cross-tab notification listeners that never fired.
+
 ## [0.2.98] - 2026-12-01
 
 ### Fixed

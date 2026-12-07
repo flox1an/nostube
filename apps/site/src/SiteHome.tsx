@@ -12,6 +12,7 @@ import { InstallBanner } from '@nostube/widgets/components/InstallHint'
 import { OfflineBanner } from '@nostube/widgets/components/OfflineBanner'
 import { Skeleton } from '@nostube/widgets/components/skeleton'
 import { PublicationStatusButton } from '@nostube/widgets/components/PublicationStatus'
+import { ExtensionAccountNotice } from '@nostube/widgets/components/ExtensionAccountNotice'
 import { AuthArea } from './AuthArea'
 import { Breadcrumb } from './Breadcrumb'
 import { GridPage, SearchBox, SearchPage } from './GridPage'
@@ -34,6 +35,7 @@ export function SiteHome({ client, config, accountManager }: SiteHomeProps) {
   return (
     <InstanceProviders client={client} config={config}>
       <AccountsProvider manager={accountManager}>
+        <ExtensionAccountNotice />
         <Site client={client} config={config} />
         {/* For the offline banner's "Back online". */}
         <Toaster theme="system" />

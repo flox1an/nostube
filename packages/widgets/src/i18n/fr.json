@@ -186,6 +186,14 @@
     }
   },
   "auth": {
+    "extensionAccount": {
+      "title": "Votre signataire utilise un autre compte",
+      "description": "Nostube reste connecté au compte ci-dessous. La signature est bloquée jusqu’à ce que vous reveniez à ce compte dans l’extension ou vous connectiez ici avec son compte.",
+      "current": "Nostube",
+      "extension": "Extension",
+      "signIn": "Se connecter avec le compte de l’extension",
+      "changedError": "L’extension du navigateur utilise un autre compte. Revenez au compte précédent ou reconnectez-vous à Nostube."
+    },
     "login": {
       "title": "Se connecter",
       "subtitle": "Accédez à votre compte en toute sécurité avec votre méthode préférée",

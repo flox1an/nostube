@@ -186,6 +186,14 @@
     }
   },
   "auth": {
+    "extensionAccount": {
+      "title": "Your signer is using another account",
+      "description": "Nostube is still signed in to the account below. Signing is blocked until you switch back in your extension or sign in here with its account.",
+      "current": "Nostube",
+      "extension": "Extension",
+      "signIn": "Sign in with the extension account",
+      "changedError": "The browser extension is using a different account. Switch back in your signer or sign in again in Nostube."
+    },
     "login": {
       "title": "Log in",
       "subtitle": "Access your account securely with your preferred method",

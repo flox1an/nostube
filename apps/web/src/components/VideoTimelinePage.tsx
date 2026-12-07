@@ -38,7 +38,7 @@ export function VideoTimelinePage({
   loading,
   exhausted,
   prefetching = false,
-  subscriptionActive,
+  subscriptionActive = false,
   onLoadMore,
   onPrefetch,
   layoutMode = 'horizontal',
@@ -73,7 +73,7 @@ export function VideoTimelinePage({
   const defaultLoadingMessage = loadingMessage ?? t('common.loadingMore')
   const defaultExhaustedMessage = exhaustedMessage ?? t('video.noMoreVideos')
 
-  const isLoadingMore = loading && videos.length > 0
+  const isLoadingMore = (loading || prefetching || subscriptionActive) && videos.length > 0
 
   return (
     <div className={className}>

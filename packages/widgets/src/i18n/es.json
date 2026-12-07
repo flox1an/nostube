@@ -186,6 +186,14 @@
     }
   },
   "auth": {
+    "extensionAccount": {
+      "title": "Tu firmante usa otra cuenta",
+      "description": "Nostube sigue conectado a la cuenta que se muestra abajo. La firma está bloqueada hasta que vuelvas a esa cuenta en la extensión o inicies sesión aquí con su cuenta.",
+      "current": "Nostube",
+      "extension": "Extensión",
+      "signIn": "Iniciar sesión con la cuenta de la extensión",
+      "changedError": "La extensión del navegador usa otra cuenta. Vuelve a la cuenta anterior en el firmante o inicia sesión de nuevo en Nostube."
+    },
     "login": {
       "title": "Iniciar sesión",
       "subtitle": "Acceda a su cuenta de forma segura con su método preferido",

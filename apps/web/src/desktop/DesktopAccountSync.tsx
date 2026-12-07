@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { ExtensionAccount } from 'applesauce-accounts/accounts'
-import { ExtensionSigner } from 'applesauce-signers'
+import { AccountExtensionSigner } from '@nostube/widgets/hooks/extension-signer'
 import { AccountsContext } from 'applesauce-react'
 import { useContext, useEffect, type ContextType } from 'react'
 import { installDesktopNostrBridge } from './nostr-bridge'
@@ -26,7 +26,10 @@ const reconcileDesktopAccount = async (
 
   let account = manager.accounts.find(candidate => candidate.pubkey === state.activePubkey)
   if (!account) {
-    account = new ExtensionAccount(state.activePubkey, new ExtensionSigner())
+    account = new ExtensionAccount(
+      state.activePubkey,
+      new AccountExtensionSigner(state.activePubkey)
+    )
     manager.addAccount(account)
   }
   manager.setActive(account)
@@ -38,7 +41,9 @@ const restoreDesktopAccounts = async (
   const accounts = await invoke<DesktopAccount[]>('desktop_accounts')
   for (const account of accounts) {
     if (!manager.accounts.some(candidate => candidate.pubkey === account.pubkey)) {
-      manager.addAccount(new ExtensionAccount(account.pubkey, new ExtensionSigner()))
+      manager.addAccount(
+        new ExtensionAccount(account.pubkey, new AccountExtensionSigner(account.pubkey))
+      )
     }
   }
 }

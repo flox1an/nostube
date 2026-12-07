@@ -342,6 +342,7 @@ function AuthorPageContent({ profileData }: { profileData: ProfilePointer | null
   const {
     videos: allVideos,
     loading,
+    subscriptionActive,
     exhausted,
     loadMore,
     phase,
@@ -351,6 +352,7 @@ function AuthorPageContent({ profileData }: { profileData: ProfilePointer | null
     onLoadMore: loadMore,
     loading,
     exhausted,
+    subscriptionActive,
   })
 
   const shorts = useMemo(() => allVideos.filter(v => v.type == 'shorts'), [allVideos])
@@ -590,7 +592,7 @@ function AuthorPageContent({ profileData }: { profileData: ProfilePointer | null
             />
             <InfiniteScrollTrigger
               triggerRef={loadMoreRef}
-              loading={loading && videos.length > 0}
+              loading={loading || subscriptionActive}
               exhausted={exhausted}
               itemCount={videos.length}
               error={phase === 'error'}
@@ -615,7 +617,7 @@ function AuthorPageContent({ profileData }: { profileData: ProfilePointer | null
             />
             <InfiniteScrollTrigger
               triggerRef={loadMoreRef}
-              loading={loading && shorts.length > 0}
+              loading={loading || subscriptionActive}
               exhausted={exhausted}
               itemCount={shorts.length}
               error={phase === 'error'}

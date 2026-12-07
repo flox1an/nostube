@@ -186,6 +186,14 @@
     }
   },
   "auth": {
+    "extensionAccount": {
+      "title": "签名器正在使用另一个账户",
+      "description": "Nostube 仍以以下账户登录。签名已被阻止，请在扩展中切回该账户，或使用扩展中的账户在此重新登录。",
+      "current": "Nostube",
+      "extension": "扩展",
+      "signIn": "使用扩展账户登录",
+      "changedError": "浏览器扩展正在使用另一个账户。请在签名器中切回原账户，或重新登录 Nostube。"
+    },
     "login": {
       "title": "登录",
       "subtitle": "使用您首选的方式安全访问账户",

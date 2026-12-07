@@ -12,6 +12,7 @@ import { isNip05, resolveNip05ToBunkerUri } from '@nostube/core/nip05-bunker'
 import { allowSignerRelays } from '@nostube/core/instance-config'
 import { decryptNcryptsec } from '@nostube/core/nip49'
 import { connectBunker, nostrConnectClient } from '@nostube/core/nostr-connect-client'
+import { AccountExtensionSigner } from './extension-signer'
 
 // NOTE: This file should not be edited except for adding new login methods.
 
@@ -133,9 +134,8 @@ export function useLoginActions() {
           throw new Error('Nostr extension not found. Please install a NIP-07 extension.')
         }
 
-        const signer = new ExtensionSigner()
-        const pubkey = await signer.getPublicKey()
-        const account = new ExtensionAccount(pubkey, signer)
+        const pubkey = await new ExtensionSigner().getPublicKey()
+        const account = new ExtensionAccount(pubkey, new AccountExtensionSigner(pubkey))
 
         accountManager.addAccount(account)
         accountManager.setActive(account)

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.100] - 2026-12-07
+
+### Fixed
+
+- NIP-07 accounts now check the extension's current key before signing and verify the returned key and signature even when callers use the signer directly. A key change during approval or an invalid signature blocks the event before it can be published or used for upload authorization.
+- Returning to the browser tab checks for an extension account change and offers explicit re-login; Nostube never switches accounts automatically. The same warning is available on creator sites and in the studio.
+- Paginated video lists keep their loading spinner and message visible until relay queries finish, including background prefetching and author Videos/Shorts tabs, instead of hiding them as soon as the first event arrives.
+
 ## [0.2.99] - 2026-12-02
 
 ### Changed

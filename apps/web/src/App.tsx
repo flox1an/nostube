@@ -40,6 +40,7 @@ import { DesktopActivityReporter } from '@/desktop/DesktopActivityReporter'
 import { isTauri } from '@tauri-apps/api/core'
 import { DEFAULT_VIEW_TRACKING_RELAYS } from '@/constants/relays'
 import { getInstanceConfig } from '@nostube/core/instance-config'
+import { ExtensionAccountNotice } from '@nostube/widgets/components/ExtensionAccountNotice'
 
 const instance = getInstanceConfig()
 
@@ -182,6 +183,7 @@ export function App() {
                             <DesktopActivityReporter />
                             <DesktopAccountSync />
                             <AccountRestoreInit />
+                            <ExtensionAccountNotice />
                             {/* Instance build: the user's NIP-65 never widens the relays. */}
                             {!instance && <UserRelaySync />}
                             <RelayPoolSync />

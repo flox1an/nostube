@@ -186,6 +186,14 @@
     }
   },
   "auth": {
+    "extensionAccount": {
+      "title": "Dein Signer verwendet ein anderes Konto",
+      "description": "Nostube ist weiterhin mit dem unten angezeigten Konto angemeldet. Signieren ist gesperrt, bis du in der Erweiterung zurückwechselst oder dich hier mit deren Konto anmeldest.",
+      "current": "Nostube",
+      "extension": "Erweiterung",
+      "signIn": "Mit dem Konto der Erweiterung anmelden",
+      "changedError": "Die Browser-Erweiterung verwendet ein anderes Konto. Wechsle im Signer zurück oder melde dich in Nostube erneut an."
+    },
     "login": {
       "title": "Anmelden",
       "subtitle": "Greife sicher auf dein Konto zu mit deiner bevorzugten Methode",

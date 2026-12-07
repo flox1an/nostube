@@ -35,8 +35,8 @@ export function InfiniteScrollTrigger({
   return (
     <div ref={triggerRef} className="w-full py-8 flex items-center justify-center">
       {loading && itemCount > 0 && (
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <div role="status" className="flex items-center gap-2 text-muted-foreground">
+          <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" />
           {loadingMessage}
         </div>
       )}

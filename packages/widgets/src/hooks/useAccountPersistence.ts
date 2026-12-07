@@ -5,10 +5,11 @@ import {
   NostrConnectAccount,
   PrivateKeyAccount,
 } from 'applesauce-accounts/accounts'
-import { ExtensionSigner, NostrConnectSigner, PrivateKeySigner } from 'applesauce-signers'
+import { NostrConnectSigner, PrivateKeySigner } from 'applesauce-signers'
 import { nip19 } from 'nostr-tools'
 import { bytesToHex } from 'nostr-tools/utils'
 import { allowSignerRelays } from '@nostube/core/instance-config'
+import { AccountExtensionSigner } from './extension-signer'
 
 const STORAGE_KEY_ACCOUNTS = 'nostr:accounts'
 const STORAGE_KEY_ACTIVE = 'nostr:active-account'
@@ -236,10 +237,11 @@ export async function restoreAccount(
           console.warn('Extension not available, cannot restore extension account')
           return null
         }
-        // Trust the stored pubkey: asking the extension here would read the key (often behind a
-        // permission prompt) on page load, before the visitor did anything. The account rejects
-        // events signed by another key (SignerMismatchError), so a switched key fails at signing.
-        return new ExtensionAccount(accountData.pubkey, new ExtensionSigner())
+        // Avoid an extension permission prompt on page load; signing checks the stored key.
+        return new ExtensionAccount(
+          accountData.pubkey,
+          new AccountExtensionSigner(accountData.pubkey)
+        )
       }
 
       case 'nsec': {

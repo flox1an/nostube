@@ -12,6 +12,7 @@ import type { IAccount } from 'applesauce-accounts'
 import { useActiveAccount } from 'applesauce-react/hooks'
 import { AccountsProvider } from 'applesauce-react/providers'
 import LoginDialog from '@nostube/widgets/components/auth/LoginDialog'
+import { ExtensionAccountNotice } from '@nostube/widgets/components/ExtensionAccountNotice'
 import { accountManager, loadAccounts, type LoginConnection } from './accounts'
 import { createManagedKey, loadSigner, type SignerInfo } from './api'
 import i18n from './i18n'
@@ -55,6 +56,7 @@ export function SignerProvider(props: {
 }) {
   return (
     <AccountsProvider manager={accountManager}>
+      <ExtensionAccountNotice />
       <SignerStateProvider {...props} />
     </AccountsProvider>
   )

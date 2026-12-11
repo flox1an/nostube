@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.101] - 2026-12-11
+
+### Changed
+
+- Video thumbnails keep their frame still on hover: only the image inside zooms a few pixels, and the outline still turns violet. Respects reduced motion.
+- Dependencies upgraded to the latest minor and patch releases (npm and Cargo).
+
 ## [0.2.100] - 2026-12-07
 
 ### Fixed

@@ -16,9 +16,9 @@
   "devDependencies": {
     "eslint-plugin-react-hooks": "^7.1.1",
     "husky": "^9.1.7",
-    "knip": "^6.50.0",
-    "prettier": "^3.10.1",
-    "typescript-eslint": "^8.74.0"
+    "knip": "^6.55.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
     "react": "^19.2.8",
@@ -26,5 +26,5 @@
     "serialize-javascript": "^7.1.2",
     "ejs": "6.0.1"
   },
-  "version": "0.2.100"
+  "version": "0.2.101"
 }

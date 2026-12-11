@@ -25,6 +25,7 @@ export interface EmbedParams {
  */
 export function parseURLParams(): EmbedParams {
   const params = new URLSearchParams(window.location.search)
+  const color = params.get('color') ?? ''
 
   return {
     videoId: params.get('v') || '',
@@ -43,7 +44,7 @@ export function parseURLParams(): EmbedParams {
           .split(',')
           .map(r => r.trim())
       : [],
-    accentColor: params.get('color') || '8b5cf6',
+    accentColor: /^[0-9a-f]{6}$/i.test(color) ? color : '8b5cf6',
     instance: null,
   }
 }

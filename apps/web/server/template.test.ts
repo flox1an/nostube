@@ -14,4 +14,15 @@ describe('injectMeta', () => {
       '<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt; - nostube</title>'
     )
   })
+
+  it('keeps `$` sequences in event text literal instead of expanding them into the page', () => {
+    const html = '<html><head><title>safe</title></head><body><div id="root"></div></body></html>'
+    const text = "$' $` $x"
+
+    const result = injectMeta(html, `<meta name="description" content="${text}" />`, text)
+
+    expect(result).toBe(
+      `<html><head><title>${text} - nostube</title>    <meta name="description" content="${text}" />\n  </head><body><div id="root"></div></body></html>`
+    )
+  })
 })

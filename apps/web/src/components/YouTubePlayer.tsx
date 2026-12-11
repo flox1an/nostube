@@ -5,8 +5,12 @@ interface YouTubePlayerProps {
   className?: string
 }
 
+/** A YouTube video id; it comes from an event tag, so it must not reach the embed path otherwise. */
+const YOUTUBE_ID = /^[\w-]{11}$/
+
 export function YouTubePlayer({ videoId, className }: YouTubePlayerProps) {
   const { i18n } = useTranslation()
+  if (!YOUTUBE_ID.test(videoId)) return null
   const lang = i18n.language?.split('-')[0] || 'en'
 
   const params = new URLSearchParams({

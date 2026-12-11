@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.102] - 2026-12-11
+
+### Security
+
+- Event titles and descriptions containing `$'`, `` $` `` or `$&` no longer expand into copies of the page in the server-rendered link previews of the web app (`injectMeta` now uses function replacers).
+- The server's site and studio pages send a Content-Security-Policy: scripts only from the server's own origin (plus the Cast sender on the site), no inline scripts, no plugins, no foreign frames, forms or base URLs. Injected markup cannot run script even if some text were ever rendered unescaped.
+- The authorization address a remote signer (NIP-46) sends is opened only when it is http(s), for bunker login, QR login and restored sessions alike.
+- The embed's `color` parameter must be six hex digits and the YouTube player renders only a real 11-character video id; anything else falls back to the default or shows no frame.
+- Fixed the `cross-spawn` advisory in the build tooling.
+
 ## [0.2.101] - 2026-12-11
 
 ### Changed

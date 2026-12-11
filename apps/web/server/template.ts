@@ -12,14 +12,14 @@ export function injectMeta(html: string, metaTags: string, title: string): strin
     .replace(/<meta\s+property="og:[^"]*"\s+content="[^"]*"\s*\/?>/g, '')
     .replace(/<meta\s+name="twitter:[^"]*"\s+content="[^"]*"\s*\/?>/g, '')
 
-  // Replace the <title> tag
+  // Function replacers: a string replacement would expand `$'`, `$`` and `$&` from event text.
   result = result.replace(
     /<title>[^<]*<\/title>/,
-    `<title>${escapeHtmlText(title)} - nostube</title>`
+    () => `<title>${escapeHtmlText(title)} - nostube</title>`
   )
 
   // Insert new meta tags before </head>
-  result = result.replace('</head>', `    ${metaTags}\n  </head>`)
+  result = result.replace('</head>', () => `    ${metaTags}\n  </head>`)
 
   return result
 }

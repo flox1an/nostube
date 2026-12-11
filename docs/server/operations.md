@@ -139,6 +139,19 @@ S3 bucket is not in the data directory; back up the bucket with your provider's 
 copies of media and events on other servers, see [Mirrors as backups](/server/storage#mirrors-as-backups).
 Coolify's own backups do not cover the data volume.
 
+## Security headers
+
+The server sets them itself; a reverse proxy in front should pass them on and not replace them.
+
+- **Site and Studio:** a `Content-Security-Policy` that allows scripts only from the server's own origin
+  (the site also allows Google's Cast sender), no inline scripts, no plugins and no foreign frames, forms
+  or base URLs. Videos and images stay open to `https:` because they live on whichever Blossom server a
+  video names. The Studio is never framed (`X-Frame-Options: DENY`, `frame-ancestors 'none'`).
+- **Blobs:** served with `nosniff` and a sandboxing policy, so an uploaded HTML file cannot run script.
+- **Admin:** the session cookie is `HttpOnly` and `SameSite=Strict`; every write needs a JSON body.
+
+A custom script on the site (analytics, a widget) is blocked by that policy by design.
+
 ## Not built yet
 
 - `linux/arm64` images.

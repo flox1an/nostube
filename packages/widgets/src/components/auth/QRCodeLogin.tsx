@@ -7,7 +7,7 @@ import { AccountsContext } from 'applesauce-react'
 import { Button } from '../button'
 import { saveAccountToStorage, saveActiveAccount } from '../../hooks/useAccountPersistence'
 import { allowSignerRelays } from '@nostube/core/instance-config'
-import { nostrConnectClient } from '@nostube/core/nostr-connect-client'
+import { guardedAuth, nostrConnectClient } from '@nostube/core/nostr-connect-client'
 import { useTranslation } from 'react-i18next'
 
 interface QRCodeLoginProps {
@@ -70,6 +70,7 @@ export function QRCodeLogin({
       // Create a new signer for client-initiated connection; the transport comes from the
       // host-initialized NostrConnectSigner statics. Each pairing gets a fresh client key.
       const signer = new NostrConnectSigner({ relays })
+      signer.onAuth = guardedAuth()
       signerRef.current = signer
 
       // Generate the nostrconnect:// URI

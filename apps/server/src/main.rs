@@ -756,7 +756,7 @@ async fn dispatch(State(app): State<App>, req: Request<Body>) -> Response {
         return nostr_json(&app, req.uri().query());
     }
     if file == "studio" || file.starts_with("studio/") {
-        return no_framing(studio_asset(file));
+        return with_csp(no_framing(studio_asset(file)), STUDIO_CSP);
     }
     let managed = app
         .signer
@@ -791,7 +791,27 @@ async fn dispatch(State(app): State<App>, req: Request<Body>) -> Response {
     let shell = Web::get("index.html").expect("embedded index.html");
     let shell = std::str::from_utf8(&shell.data).expect("index.html is UTF-8");
     let html = seo::shell(&app.relay, &app.branding.public_config(), &path, shell).await;
-    seo::no_cache("text/html; charset=utf-8", html)
+    with_csp(seo::no_cache("text/html; charset=utf-8", html), SITE_CSP)
+}
+
+/// What the site's page may load: scripts only from this origin (plus the Cast sender, as in
+/// `embed.html`), so markup injected through a video title or comment cannot run, and nothing
+/// can be framed, submitted to or based on another origin. Media and images stay open to https:
+/// because videos live on whatever Blossom server their event names. Inline styles are React's
+/// `style` attributes. The site may itself be framed (the embed and creators' pages), hence no
+/// `frame-ancestors`.
+const SITE_CSP: &str = "default-src 'none'; script-src 'self' https://www.gstatic.com/cv/js/sender/ https://www.gstatic.com/cast/sdk/libs/sender/; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; connect-src 'self' blob: http: https: ws: wss:; img-src 'self' data: blob: https: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://*.fips:*; media-src 'self' https: blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://*.fips:*";
+
+/// The studio: the same, without Cast, and never framed. Its conversion worker is a chunk of its
+/// own origin.
+const STUDIO_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; connect-src 'self' blob: http: https: ws: wss:; img-src 'self' data: blob: https: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://*.fips:*; media-src 'self' https: blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://*.fips:*";
+
+fn with_csp(mut res: Response, policy: &'static str) -> Response {
+    res.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        header::HeaderValue::from_static(policy),
+    );
+    res
 }
 
 /// Blobs come from allowed writers, who hold no admin rights (CONTEXT.md): whatever type a
@@ -1961,7 +1981,33 @@ mod tests {
             "text/html; charset=utf-8"
         );
         assert_eq!(res.headers()[header::CACHE_CONTROL], "no-cache");
-        assert!(body(res).await.contains("</html>"));
+        // Markup injected through event text must not run: scripts load from this origin only.
+        let csp = res.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let scripts = csp
+            .split("; ")
+            .find(|d| d.starts_with("script-src "))
+            .unwrap();
+        assert!(
+            !scripts.contains("unsafe-inline") && !scripts.contains("unsafe-eval"),
+            "{csp}"
+        );
+        assert!(
+            csp.contains("default-src 'none'") && csp.contains("object-src 'none'"),
+            "{csp}"
+        );
+        let page = body(res).await;
+        assert!(page.contains("</html>"));
+        // Every inline script of the shell is a data block, so the policy blocks nothing it ships.
+        for tag in page.split("<script").skip(1) {
+            let open = &tag[..tag.find('>').unwrap()];
+            assert!(
+                open.contains(" src=") || open.contains("application/json"),
+                "{open}"
+            );
+        }
         // A real hashed asset is cached for good; a missing one is a 404, never the shell.
         let asset = Web::iter()
             .find(|f| f.starts_with("assets/") && f.ends_with(".js"))
@@ -2023,6 +2069,15 @@ mod tests {
             res.headers()[header::CACHE_CONTROL],
             "public, max-age=31536000, immutable"
         );
+        let res = get(&app, Method::GET, "/studio/").await;
+        let csp = res.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(
+            csp.contains("script-src 'self';") && csp.contains("frame-ancestors 'none'"),
+            "{csp}"
+        );
+        assert_eq!(res.headers()[header::X_FRAME_OPTIONS], "DENY");
         assert_eq!(
             get(&app, Method::GET, "/studio/assets/gone.js")
                 .await

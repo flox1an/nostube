@@ -8,6 +8,7 @@ import {
 import { NostrConnectSigner, PrivateKeySigner } from 'applesauce-signers'
 import { nip19 } from 'nostr-tools'
 import { bytesToHex } from 'nostr-tools/utils'
+import { guardedAuth } from '@nostube/core/nostr-connect-client'
 import { allowSignerRelays } from '@nostube/core/instance-config'
 import { AccountExtensionSigner } from './extension-signer'
 
@@ -289,6 +290,7 @@ export async function restoreAccount(
           remote,
           pubkey: accountData.pubkey,
           signer: PrivateKeySigner.fromKey(accountData.clientKey),
+          onAuth: guardedAuth(),
         })
         signer.isConnected = true
         await signer.open()

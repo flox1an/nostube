@@ -29,6 +29,7 @@ import {
   scopeVideoRequest,
   type InstanceConfig,
 } from './instance-config'
+import { deferDeletions } from './deferred-deletions'
 
 function buildDeletionFilters(filters: Filter[]): Filter[] {
   return filters
@@ -255,6 +256,16 @@ export function createNostubeClient(config: NostubeClientConfig) {
 
   // Initialize EventStore
   const eventStore = new EventStore()
+  // The store drops a copy of an event it holds (typically from another relay) only after
+  // verifying it; skip that check when id, pubkey and sig match the stored one.
+  const verifyNew = eventStore.verifyEvent
+  eventStore.verifyEvent = event => {
+    const stored = eventStore.getEvent(event.id)
+    return (
+      (stored?.sig === event.sig && stored.pubkey === event.pubkey) || (verifyNew?.(event) ?? true)
+    )
+  }
+  const deferDeletion = deferDeletions(eventStore)
   const relayPool = new RelayPool()
   // The visitor identity is the only instance lookup allowed outside the configured relay set:
   // a plain group of pool relays, past the filterRelays() gates below.
@@ -519,6 +530,7 @@ export function createNostubeClient(config: NostubeClientConfig) {
         tap(event => {
           if (event.kind === 5) void cacheEvents([event])
         }),
+        deferDeletion,
         filterDuplicateEvents(eventStore)
       )
     loader.exhausted = () => cursors.every(cursor => cursor.done)

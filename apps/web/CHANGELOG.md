@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.103] - 2026-12-13
+
+### Fixed
+
+- Scrolling the home feed is lighter on the CPU. Timeline pages carry every deletion request of the relay's time window, and each one cost a signature check even though almost none concern a loaded video. A deletion is now held until an event it can delete (same author, not newer than the deletion) is in the store, and only then verified. Deletions that cannot delete anything cost nothing.
+- A copy of an event the store already holds (the same event from a second relay) is no longer verified again.
+
 ## [0.2.102] - 2026-12-11
 
 ### Security

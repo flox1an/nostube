@@ -3,13 +3,12 @@ import { WalletConnect } from 'applesauce-wallet-connect'
 import { parseWalletConnectURI } from 'applesauce-wallet-connect/helpers'
 import { allowSignerRelays } from '@nostube/core/instance-config'
 import type { ActionRunner } from 'applesauce-actions'
-import { Wallet } from '@cashu/cashu-ts'
-import * as WalletHelpers from 'applesauce-wallet/helpers'
-import * as WalletModels from 'applesauce-wallet/models'
-import * as WalletActions from 'applesauce-wallet/actions'
+// Only the cashu-free wallet helpers load with the app shell; cashu-ts (~0.4 MB with the models
+// and actions) loads when a Cashu wallet is used.
+import * as WalletHelpers from 'applesauce-wallet/helpers/wallet'
 import { use$ } from 'applesauce-react/hooks'
 import { ActionsContext } from 'applesauce-react/providers'
-import { map } from 'rxjs'
+import { from, map, switchMap } from 'rxjs'
 import {
   relayPool,
   eventStore,
@@ -118,7 +117,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const cashuBalances = use$(
     () =>
       userPubkey && walletType === 'cashu'
-        ? eventStore.model(WalletModels.WalletBalanceModel, userPubkey)
+        ? from(import('applesauce-wallet/models/tokens')).pipe(
+            switchMap(({ WalletBalanceModel }) => eventStore.model(WalletBalanceModel, userPubkey))
+          )
         : undefined,
     [userPubkey, walletType]
   ) as Record<string, number> | undefined
@@ -194,7 +195,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
       try {
         // Create wallet using applesauce-wallet action
-        await actionRunner.run(WalletActions.CreateWallet, {
+        const { CreateWallet } = await import('applesauce-wallet/actions/wallet')
+        await actionRunner.run(CreateWallet, {
           mints,
           relays: DEFAULT_RELAYS,
         })
@@ -229,7 +231,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     try {
       // Unlock the wallet and tokens
-      await actionRunner.run(WalletActions.UnlockWallet, {
+      const { UnlockWallet } = await import('applesauce-wallet/actions/wallet')
+      await actionRunner.run(UnlockWallet, {
         history: true,
         tokens: true,
       })
@@ -266,7 +269,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           throw new Error('Mint already added')
         }
 
-        await actionRunner.run(WalletActions.SetWalletMints, [...currentMints, mintUrl])
+        const { SetWalletMints } = await import('applesauce-wallet/actions/wallet')
+        await actionRunner.run(SetWalletMints, [...currentMints, mintUrl])
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to add mint')
         throw err
@@ -333,6 +337,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
         // Use the first mint with sufficient balance
         const mintUrl = mints[0]
+        const [{ Wallet }, { WALLET_TOKEN_KIND, dumbTokenSelection }, { AddToken }] =
+          await Promise.all([
+            import('@cashu/cashu-ts'),
+            import('applesauce-wallet/helpers/tokens'),
+            import('applesauce-wallet/actions/tokens'),
+          ])
         const cashuWallet = new Wallet(mintUrl)
         await cashuWallet.loadMint()
 
@@ -342,11 +352,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
         // Get token events from store
         const tokenEvents = eventStore.getByFilters([
-          { kinds: [WalletHelpers.WALLET_TOKEN_KIND], authors: [userPubkey] },
+          { kinds: [WALLET_TOKEN_KIND], authors: [userPubkey] },
         ])
 
         // Select tokens using dumb selection
-        const { proofs } = WalletHelpers.dumbTokenSelection(tokenEvents, amountNeeded, mintUrl)
+        const { proofs } = dumbTokenSelection(tokenEvents, amountNeeded, mintUrl)
 
         // Melt the tokens to pay the invoice
         const meltResult = await cashuWallet.meltProofsBolt11(meltQuote, proofs)
@@ -354,7 +364,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         // Store change if any
         if (meltResult.change && meltResult.change.length > 0 && actionRunner) {
           const token = { mint: mintUrl, proofs: meltResult.change }
-          await actionRunner.run(WalletActions.AddToken, token)
+          await actionRunner.run(AddToken, token)
         }
 
         // Return preimage from the melt quote response

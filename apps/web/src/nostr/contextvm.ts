@@ -4,8 +4,9 @@
  * Uses Nostr-based transport to communicate with a ContextVM server
  * via the Model Context Protocol (MCP).
  */
-import { Client } from '@modelcontextprotocol/sdk/client'
-import { NostrClientTransport, PrivateKeySigner, ApplesauceRelayPool } from '@contextvm/sdk'
+// Type-only: the SDKs (~0.7 MB with zod and ajv) load in connectContextVM, off the app shell.
+import type { Client } from '@modelcontextprotocol/sdk/client'
+import type { NostrClientTransport, ApplesauceRelayPool } from '@contextvm/sdk'
 import { nip19 } from 'nostr-tools'
 
 // ContextVM server identity
@@ -97,6 +98,8 @@ export async function connectContextVM(privateKeyHex: string): Promise<Client> {
     console.log('[ContextVM] Using relays:', CONTEXTVM_RELAYS)
   }
 
+  const [{ Client }, { NostrClientTransport, PrivateKeySigner, ApplesauceRelayPool }] =
+    await Promise.all([import('@modelcontextprotocol/sdk/client'), import('@contextvm/sdk')])
   const signer = new PrivateKeySigner(privateKeyHex)
   const relayPool = new ApplesauceRelayPool(CONTEXTVM_RELAYS)
 

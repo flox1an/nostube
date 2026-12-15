@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.105] - 2026-12-15
+
+### Changed
+
+- The app loads about half as much code before the first page appears (617 KB instead of 1,116 KB gzip). The trust score client and its bundled scores, the Cashu wallet library, the MP4 parser used by uploads and every interface language except English and the visitor's own now load only when they are needed.
+
 ## [0.2.104] - 2026-12-15
 
 ### Fixed

@@ -73,8 +73,16 @@ afterEach(() => {
 })
 
 async function tick(ms = 300) {
+  await snapshotLoaded()
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
+// The bundled snapshot is a lazy chunk; fake timers do not advance module loading.
+async function snapshotLoaded() {
+  await act(async () => {
+    await vi.dynamicImportSettled()
   })
 }
 
@@ -176,6 +184,8 @@ describe('bundled stale trust scores', () => {
       hooks.useTrustScoreProvider()
       return hooks.useTrustScore(pubkey)
     })
+    // The snapshot chunk loads asynchronously; the score appears without waiting for the batch.
+    await snapshotLoaded()
     expect(result.current).toEqual({ score: 0.8, globalScore: 0.8, isLoading: false })
     await tick()
     expect(result.current.score).toBe(0.8)
@@ -210,6 +220,7 @@ describe('bundled stale trust scores', () => {
       hooks.useTrustScoreProvider()
       return hooks.useTrustScore(pubkey)
     })
+    await snapshotLoaded()
     expect(result.current.score).toBe(0.8)
     await tick()
     expect(result.current.score).toBe(0.6)

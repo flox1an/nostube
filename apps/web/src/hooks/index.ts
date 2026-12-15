@@ -82,7 +82,7 @@ export { useZappedEvents } from './useZappedEvents'
 // ============================================================================
 // UPLOAD & TRANSCODING
 // ============================================================================
-export { useVideoUpload } from './useVideoUpload'
+// useVideoUpload is not re-exported: it pulls mp4box and the upload stack into every importer.
 export { useUserBlossomServers } from './useUserBlossomServers'
 export { useTagIndex } from './useTagIndex'
 

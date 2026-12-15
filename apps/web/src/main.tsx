@@ -7,7 +7,7 @@ import { installAppHeight } from './lib/app-height'
 import { requestPersistentStorage } from './lib/persistent-storage'
 import { startInstallPromptCapture } from '@nostube/widgets/install-prompt'
 import { reloadForStaleChunk } from './lib/active-work'
-import './i18n/config' // Initialize i18n
+import { i18nReady } from './i18n/config'
 
 // iOS PWA full-screen height (--app-height), see lib/app-height.ts
 installAppHeight()
@@ -27,7 +27,7 @@ window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) =>
 )
 
 // Check if cache should be cleared before starting the app
-void checkAndClearCache().then(wasCleared => {
+void Promise.all([checkAndClearCache(), i18nReady]).then(([wasCleared]) => {
   if (wasCleared && import.meta.env.DEV) {
     console.log('Cache was cleared, app will now initialize with fresh cache')
   }

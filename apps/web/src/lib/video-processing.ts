@@ -1,8 +1,18 @@
 import { type BlobDescriptor } from '@/lib/blossom-auth'
-import { getCodecsFromFile, getCodecsFromUrl, type CodecInfo } from './codec-detection'
-import { extractMetadataFromFile, extractMetadataFromUrl } from './metadata-extraction'
+import type { CodecInfo } from './codec-detection'
 import type { VideoMetadata } from './metadata-extraction'
 import type { OriginalVideoInfo } from '@/types/upload-draft'
+
+// The parsers pull in mp4box (~0.34 MB); load them on first use, since the upload provider
+// imports this module at app start.
+const getCodecsFromFile = async (file: File) =>
+  (await import('./codec-detection')).getCodecsFromFile(file)
+const getCodecsFromUrl = async (url: string) =>
+  (await import('./codec-detection')).getCodecsFromUrl(url)
+const extractMetadataFromFile = async (file: File) =>
+  (await import('./metadata-extraction')).extractMetadataFromFile(file)
+const extractMetadataFromUrl = async (url: string) =>
+  (await import('./metadata-extraction')).extractMetadataFromUrl(url)
 
 /**
  * The publishable placement of one media Blob.

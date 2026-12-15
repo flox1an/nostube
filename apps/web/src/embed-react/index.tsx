@@ -30,7 +30,7 @@ import {
   type NostubePreset,
 } from '@nostube/core'
 import { getPresetPubkey } from '@nostube/core/preset'
-import '@/i18n/config'
+import { i18nReady } from '@/i18n/config'
 import './embed.css'
 
 const LIVE_KIND = 30311
@@ -120,6 +120,7 @@ async function initEmbed(): Promise<void> {
   }
 
   const reactRoot = createRoot(root)
+  await i18nReady
 
   // On a nostube-server instance the embed follows the instance's config (registered like on its
   // site) and does not look like nostube; an explicit ?color= still wins.

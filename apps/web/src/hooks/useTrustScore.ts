@@ -34,7 +34,6 @@ import {
   pruneExpired,
 } from '@/lib/trust-score-db'
 import { getInstanceConfig } from '@nostube/core/instance-config'
-import trustSnapshot from '@/data/trust-scores.json'
 import { unpackTrustScore, type TrustSnapshot } from '@/lib/trust-snapshot'
 
 // ---------------------------------------------------------------------------
@@ -44,13 +43,26 @@ import { unpackTrustScore, type TrustSnapshot } from '@/lib/trust-snapshot'
 const memCache = new Map<string, TrustScoreResult>()
 // Bundled baseline is never written to IDB or considered fresh.
 const bundledScores = new Map<string, TrustScoreResult>()
+// The bundled baseline (~0.5 MB JSON) loads on first use, off the app shell; badges re-render on arrival.
+let trustSnapshot: TrustSnapshot | undefined
+let snapshotLoad: Promise<void> | undefined
+function loadSnapshot(): Promise<void> {
+  return (snapshotLoad ??= import('@/data/trust-scores.json').then(module => {
+    // JSON imports widen tuples to arrays; refresh-trust-snapshot writes this codec's layout.
+    trustSnapshot = module.default as unknown as TrustSnapshot
+    notifyListeners()
+  }))
+}
 
 function getMemCached(pubkey: string): TrustScoreResult | null {
   if (getInstanceConfig()) return null
   const cached = memCache.get(pubkey) ?? bundledScores.get(pubkey)
   if (cached) return cached
-  // JSON imports widen tuples to arrays; refresh-trust-snapshot writes this codec's layout.
-  const baseline = unpackTrustScore(trustSnapshot as unknown as TrustSnapshot, pubkey)
+  if (!trustSnapshot) {
+    void loadSnapshot()
+    return null
+  }
+  const baseline = unpackTrustScore(trustSnapshot, pubkey)
   if (baseline) bundledScores.set(pubkey, baseline)
   return baseline
 }
@@ -174,6 +186,8 @@ async function checkCacheAndFetch() {
 
   // Check IndexedDB for cached results
   try {
+    // Compare persistent results against the baseline, not against its absence.
+    await loadSnapshot()
     const { results: cached, stale } = await getCachedResults(pubkeys)
     const missing: string[] = []
 

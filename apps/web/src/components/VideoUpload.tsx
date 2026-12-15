@@ -1,4 +1,5 @@
-import { useCurrentUser, useVideoUpload, useAppContext, useSelectedPreset } from '@/hooks'
+import { useCurrentUser, useAppContext, useSelectedPreset } from '@/hooks'
+import { useVideoUpload } from '@/hooks/useVideoUpload'
 import { buildVideoPath } from '@/utils/video-utils'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@nostube/widgets/components/card'

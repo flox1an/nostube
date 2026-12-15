@@ -19,12 +19,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/hooks', () => ({
   useCurrentUser: () => ({ user: mocks.currentUser }),
-  useVideoUpload: () => uploadStateStub,
   useAppContext: () => ({
     config: { blossomServers: [], relays: [] },
     updateConfig: vi.fn(),
   }),
   useSelectedPreset: () => ({ presetContent: {} }),
+}))
+
+vi.mock('@/hooks/useVideoUpload', () => ({
+  useVideoUpload: () => uploadStateStub,
 }))
 
 vi.mock('@/hooks/useUploadDrafts', () => ({

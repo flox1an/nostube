@@ -24,6 +24,7 @@
     "confirmed": "已确认 {{done}}/{{total}} 个目标",
     "elapsed": "已用时 {{seconds}} 秒",
     "files": "{{done}}/{{total}} 个文件",
+    "publishedWaiting": "已发布——正在等待更多中继…",
     "slow": "暂无新的确认。打开详情查看哪些目标仍在等待。",
     "signerWait": "请在签名扩展或签名应用中查看是否有待批准的请求。",
     "details": "显示详情",

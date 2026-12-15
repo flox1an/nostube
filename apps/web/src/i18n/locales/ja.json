@@ -378,6 +378,7 @@
     "uploading": "アップロード中...",
     "publishVideo": "動画を公開",
     "publishing": "公開中...",
+    "publishedWaiting": "公開済み — 他のリレーを待っています…",
     "videoSource": "動画ソース",
     "videoUrl": "動画 URL",
     "videoUrlPlaceholder": "https://example.com/video.mp4",
@@ -627,6 +628,8 @@
     "panel": {
       "videoFailed": "アップロードに失敗しました",
       "signerHint": "公開時に署名アプリが承認を求めます。",
+      "noRelayConfirmed": "動画とサムネイルはアップロード済みで、この下書きに残っています。公開に失敗しました：イベントを確認したリレーがありません。公開ステータスで詳細を確認して、もう一度お試しください。",
+      "publishFailed": "公開に失敗しました：{{error}}",
       "previewTitle": "nostube での表示"
     },
     "storage": {

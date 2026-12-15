@@ -24,6 +24,7 @@
     "confirmed": "{{done}} von {{total}} Zielen bestätigt",
     "elapsed": "{{seconds}} s vergangen",
     "files": "{{done}} von {{total}} Dateien",
+    "publishedWaiting": "Veröffentlicht – warte noch auf weitere Relays…",
     "slow": "Noch keine neue Bestätigung. In den Details siehst du, welche Ziele noch warten.",
     "signerWait": "Prüfe deine Signier-Erweiterung oder Signer-App auf eine Freigabeanfrage.",
     "details": "Details anzeigen",

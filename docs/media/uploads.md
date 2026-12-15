@@ -39,13 +39,18 @@ The upload succeeds if at least one server accepts the file. The URL of the serv
 
 The navbar's send icon shows confirmed targets as a ratio, for example **9/10**.
 It turns red while any target is unconfirmed or an operation has failed. Click the icon to open
-the status dropdown with per-operation progress and relay details; nothing opens automatically,
-even for slow relays, refusals or timeouts. This display does not change network timeouts.
+the status dropdown with per-operation progress and relay details. The dropdown opens by itself
+once when an operation ends partly confirmed or failed, without taking focus; slow targets alone
+do not open it. This display does not change network timeouts.
 
 - Upload progress counts bytes; once all bytes are sent, the phase changes to waiting for the
   server's file confirmation. Mirroring counts confirmed copies, not elapsed time.
 - Relay publishing shows how many targets confirmed the event, not an estimated percentage.
   No confirming relay is a failure; a mixture of confirmations and failures is a partial result.
+  Once one relay confirmed, the event counts as published: the status and the upload's publish
+  button say so while the remaining relays are still answering (up to 30 seconds each).
+  If no relay confirms, the upload page says that the files are uploaded and kept in the draft,
+  and only publishing failed.
   A timeout means no confirmation arrived in time, not proof that the event was never received.
 - **Retry failed targets** reuses the same signed event and sends only to the failed relays.
   Mirror retries are offered only where recovered copies can be added to the current upload's metadata.

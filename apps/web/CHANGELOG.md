@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.104] - 2026-12-15
+
+### Fixed
+
+- The default relays `relay.nostu.be`, `relay.divine.video`, `relay.primal.net` and `nos.lol` support publishing as well as reading, so new visitors can select them when publishing videos. Saved relay settings and self-hosted instance relay policies are unchanged.
+- Publishing a video when one relay is offline is clearer. Once a relay confirms, the status and the publish button read "Published — waiting for more relays…" instead of a plain "Publishing…" for up to 30 seconds. A partly confirmed or failed publication opens the publishing status by itself, with each relay's error and the retry, so the details no longer hide behind the navbar icon.
+- When no relay confirms a video, the upload page now says so: the video and thumbnail are uploaded and kept in the draft, only publishing failed. Before, the button just turned back to "Publish Video".
+
 ## [0.2.103] - 2026-12-13
 
 ### Fixed

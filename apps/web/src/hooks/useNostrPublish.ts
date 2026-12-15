@@ -13,6 +13,8 @@ type PublishArgs = {
   relays?: string[]
   /** User-facing action name for the shared publication status. */
   label?: string
+  /** Runs once when the first relay confirms; the event is published from then on. */
+  onConfirmed?: () => void
 }
 
 interface PublishResult {
@@ -50,7 +52,10 @@ export function useNostrPublish(): PublishResult {
       sign: () => user.signer.signEvent(eventTemplate),
       pool: relayPool,
       relays,
-      onConfirmed: event => eventStore.add(event),
+      onConfirmed: event => {
+        eventStore.add(event)
+        args.onConfirmed?.()
+      },
     })
 
     // NIP-65: re-broadcast the user's kind:10002 relay list to the same relays for

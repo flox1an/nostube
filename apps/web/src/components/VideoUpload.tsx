@@ -148,6 +148,8 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
     browserTranscodeState,
     uploadServers,
     isPublishing,
+    publishConfirmed,
+    publishError,
     publishRelays,
     setPublishRelays,
     writeRelays,
@@ -754,6 +756,8 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
                   publishRelays={publishRelays}
                   setPublishRelays={setPublishRelays}
                   isPublishing={isPublishing}
+                  publishConfirmed={publishConfirmed}
+                  publishError={publishError}
                   canPublish={
                     !browserJobActive &&
                     hasThumbnailSet &&

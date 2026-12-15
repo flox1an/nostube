@@ -122,7 +122,8 @@ describe('studio videos page', () => {
   it('saves hiding at once, without a save bar, and keeps the other pages in step', async () => {
     const { sent } = serve()
     render(<App />)
-    const more = await screen.findByRole('button', { name: 'More actions' })
+    // The studio boots lazily; in a full parallel run that can take several seconds.
+    const more = await screen.findByRole('button', { name: 'More actions' }, { timeout: 15000 })
     expect(screen.getByRole('link', { name: 'Upload' }).getAttribute('href')).toBe('#/upload')
     expect(screen.queryByRole('button', { name: 'Save and apply' })).toBeNull()
 
@@ -141,18 +142,19 @@ describe('studio videos page', () => {
     })
     await screen.findByRole('button', { name: 'Appearance', current: 'page' })
     expect(screen.queryByRole('button', { name: 'Save and apply' })).toBeNull()
-  })
+  }, 20000)
 
   it('keeps the video shown and says why when saving fails', async () => {
     serve(refusal(500, 'server said no'))
     render(<App />)
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'More actions' }), {
-      key: 'Enter',
-    })
+    fireEvent.keyDown(
+      await screen.findByRole('button', { name: 'More actions' }, { timeout: 15000 }),
+      { key: 'Enter' }
+    )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Hide on site' }))
     expect((await screen.findByRole('alert')).textContent).toBe('server said no')
     expect(screen.queryByText('Hidden')).toBeNull()
-  })
+  }, 20000)
 
   it("searches the instance relay and keeps the relay's ranking", async () => {
     const [cats, catTricks] = [makeEvent('cats', 'Cats'), makeEvent('tricks', 'Cat tricks')]

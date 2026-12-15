@@ -24,6 +24,7 @@
     "confirmed": "{{done}} cibles sur {{total}} confirmées",
     "elapsed": "{{seconds}} s écoulées",
     "files": "{{done}} fichiers sur {{total}}",
+    "publishedWaiting": "Publié — en attente d'autres relais…",
     "slow": "Aucune nouvelle confirmation pour l'instant. Ouvrez les détails pour voir quelles cibles sont encore en attente.",
     "signerWait": "Vérifiez votre extension ou application de signature : une demande d'approbation vous attend peut-être.",
     "details": "Afficher les détails",

@@ -378,6 +378,7 @@
     "uploading": "Subiendo...",
     "publishVideo": "Publicar Video",
     "publishing": "Publicando...",
+    "publishedWaiting": "Publicado: esperando a más relays…",
     "videoSource": "Fuente del Video",
     "videoUrl": "URL del Video",
     "videoUrlPlaceholder": "https://ejemplo.com/video.mp4",
@@ -627,6 +628,8 @@
     "panel": {
       "videoFailed": "Error al subir",
       "signerHint": "Tu firmante te pedirá que apruebes la publicación.",
+      "noRelayConfirmed": "El video y la miniatura están subidos y permanecen en este borrador. La publicación falló: ningún relay confirmó el evento. Revisa los detalles en el estado de publicación e inténtalo de nuevo.",
+      "publishFailed": "La publicación falló: {{error}}",
       "previewTitle": "Así se verá en nostube"
     },
     "storage": {

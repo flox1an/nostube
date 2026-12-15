@@ -64,6 +64,8 @@ export function makeVideoUploadState(
     writeRelays: [],
     uploadServers: [],
     isPublishing: false,
+    publishConfirmed: false,
+    publishError: null,
     thumbnailUrl: undefined,
     previewEvent: null,
     videoToDelete: null,
@@ -143,6 +145,8 @@ export interface VideoUploadStateStub {
   writeRelays: string[]
   uploadServers: string[]
   isPublishing: boolean
+  publishConfirmed: boolean
+  publishError: string | null
   thumbnailUrl: string | undefined
   previewEvent: null | object
   videoToDelete: null | object

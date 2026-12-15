@@ -135,17 +135,18 @@ There is no runtime configuration for relays or servers. The defaults below are 
 
 New visitors start with these defaults. Visitors change the bold ones under **Settings → Network**; the settings are stored in their browser. The others are fixed in the code.
 
-| Setting                                    | Default                                                                                                                                 | Source file                                                        |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Relays** (read)                          | `wss://relay.nostu.be`, `wss://relay.divine.video`, `wss://relay.primal.net`, `wss://nos.lol`, `wss://offchain.pub`, `wss://nostr.wine` | `apps/web/src/constants/relays.ts`                                 |
-| Profile metadata relays                    | `wss://purplepag.es`                                                                                                                    | same                                                               |
-| Indexer relays                             | `wss://relay.noswhere.com`, `wss://relay.snort.social`                                                                                  | same                                                               |
-| Zap receipt relays                         | `wss://relay.primal.net`, `wss://nos.lol`                                                                                               | same                                                               |
-| **View-sharing relays**                    | `wss://relay.divine.video`                                                                                                              | same                                                               |
-| **Video Hosting** (Blossom upload servers) | `https://blossom.primal.net`, `https://nostr.download`, `https://almond.slidestr.net`                                                   | `packages/core/src/instance-config.ts` (`DEFAULT_BLOSSOM_SERVERS`) |
-| **Streaming Servers** (caching servers)    | none                                                                                                                                    | `apps/web/src/constants/relays.ts`                                 |
-| **Image Proxy URL** (Service endpoints)    | `https://imgproxy.nostu.be`                                                                                                             | `packages/core/src/imgproxy-config.ts`                             |
-| **Search Service URL** (Service endpoints) | `https://search.nostu.be`                                                                                                               | `apps/web/src/lib/search-client.ts`                                |
+| Setting                                    | Default                                                                                       | Source file                                                        |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Relays** (read and write)                | `wss://relay.nostu.be`, `wss://relay.divine.video`, `wss://relay.primal.net`, `wss://nos.lol` | `apps/web/src/constants/relays.ts`                                 |
+| **Relays** (read only)                     | `wss://offchain.pub`, `wss://nostr.wine`                                                      | same                                                               |
+| Profile metadata relays                    | `wss://purplepag.es`                                                                          | same                                                               |
+| Indexer relays                             | `wss://relay.noswhere.com`, `wss://relay.snort.social`                                        | same                                                               |
+| Zap receipt relays                         | `wss://relay.primal.net`, `wss://nos.lol`                                                     | same                                                               |
+| **View-sharing relays**                    | `wss://relay.divine.video`                                                                    | same                                                               |
+| **Video Hosting** (Blossom upload servers) | `https://blossom.primal.net`, `https://nostr.download`, `https://almond.slidestr.net`         | `packages/core/src/instance-config.ts` (`DEFAULT_BLOSSOM_SERVERS`) |
+| **Streaming Servers** (caching servers)    | none                                                                                          | `apps/web/src/constants/relays.ts`                                 |
+| **Image Proxy URL** (Service endpoints)    | `https://imgproxy.nostu.be`                                                                   | `packages/core/src/imgproxy-config.ts`                             |
+| **Search Service URL** (Service endpoints) | `https://search.nostu.be`                                                                     | `apps/web/src/lib/search-client.ts`                                |
 
 The **Reset** buttons in **Settings → Network** take their values from the moderation preset selected under **Settings → Presets**: its default relays and its default Blossom proxy. Signed-in users who published a Blossom server list (kind 10063) get that list when they reset **Video Hosting**.
 

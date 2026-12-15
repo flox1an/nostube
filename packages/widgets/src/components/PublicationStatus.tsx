@@ -31,7 +31,12 @@ export function PublicationStatus({ activity }: { activity: PublicationActivity 
   const hasProgress =
     activity.total !== undefined && activity.total > 0 && activity.completed !== undefined
   const phase = t(`publication.phase.${activity.phase}`)
-  const summary = pending ? phase : t(`publication.result.${activity.status}`)
+  // Once one relay confirmed, the event is out; the rest only adds copies.
+  const summary = pending
+    ? activity.phase === 'publishing' && confirmed > 0
+      ? t('publication.publishedWaiting')
+      : phase
+    : t(`publication.result.${activity.status}`)
   const formatBytes = (bytes: number) =>
     bytes >= 1024 ** 3
       ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
@@ -237,6 +242,20 @@ export function PublicationStatus({ activity }: { activity: PublicationActivity 
 export function PublicationStatusButton() {
   const { t } = useTranslation()
   const activities = usePublications().filter(activity => !activity.hidden)
+  const [open, setOpen] = useState(false)
+  // Opened by a result, not by the user: focus stays where the user is.
+  const [autoOpened, setAutoOpened] = useState(false)
+  const isProblem = (activity: PublicationActivity) =>
+    activity.status === 'partial' || activity.status === 'failed'
+  // Results already there at mount were shown before (a remounted header does not reopen).
+  const [alerted, setAlerted] = useState(() => activities.filter(isProblem).map(a => a.id))
+  // A partial or failed result opens the status once per activity; slow targets do not.
+  const fresh = activities.filter(activity => isProblem(activity) && !alerted.includes(activity.id))
+  if (fresh.length > 0) {
+    setAlerted([...alerted, ...fresh.map(activity => activity.id)])
+    setOpen(true)
+    setAutoOpened(true)
+  }
   if (activities.length === 0) return null
   const targets = activities.flatMap(activity => activity.targets ?? [])
   const confirmed = targets.filter(target => target.status === 'confirmed').length
@@ -249,7 +268,13 @@ export function PublicationStatusButton() {
   const label = `${t('publication.title')}${targets.length ? `: ${t('publication.confirmed', { done: confirmed, total: targets.length })}` : ''}`
 
   return (
-    <Popover>
+    <Popover
+      open={open}
+      onOpenChange={next => {
+        setOpen(next)
+        setAutoOpened(false)
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -277,6 +302,9 @@ export function PublicationStatusButton() {
         align="end"
         className="z-[70] max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(25rem,calc(100vw-1rem))] space-y-3 overflow-y-auto p-3"
         aria-label={t('publication.title')}
+        onOpenAutoFocus={event => {
+          if (autoOpened) event.preventDefault()
+        }}
       >
         <h2 className="text-sm font-semibold">{t('publication.title')}</h2>
         {[...activities].reverse().map(activity => (

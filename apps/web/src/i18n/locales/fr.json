@@ -378,6 +378,7 @@
     "uploading": "Mise en ligne...",
     "publishVideo": "Publier la vidéo",
     "publishing": "Publication...",
+    "publishedWaiting": "Publié — en attente d'autres relais…",
     "videoSource": "Source vidéo",
     "videoUrl": "URL de la vidéo",
     "videoUrlPlaceholder": "https://exemple.com/video.mp4",
@@ -627,6 +628,8 @@
     "panel": {
       "videoFailed": "Échec de l'envoi",
       "signerHint": "Votre signataire vous demandera d'approuver la publication.",
+      "noRelayConfirmed": "La vidéo et la miniature sont envoyées et restent dans ce brouillon. Échec de la publication : aucun relais n'a confirmé l'événement. Consultez les détails dans l'état de publication et réessayez.",
+      "publishFailed": "Échec de la publication : {{error}}",
       "previewTitle": "Aperçu sur nostube"
     },
     "storage": {

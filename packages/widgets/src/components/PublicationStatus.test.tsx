@@ -31,9 +31,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('shows confirmations without opening automatically, including slow or failed targets', () => {
+it('stays closed while slow, then opens once a result is partial, keeping focus', () => {
   vi.useFakeTimers()
-  render(<PublicationStatusButton />)
+  render(
+    <>
+      <input aria-label="Title" />
+      <PublicationStatusButton />
+    </>
+  )
+  screen.getByRole('textbox', { name: 'Title' }).focus()
   let id = ''
   act(() => {
     id = beginPublication({
@@ -49,7 +55,7 @@ it('shows confirmations without opening automatically, including slow or failed 
   const trigger = screen.getByRole('button', { name: /Publishing activity/ })
   expect(trigger).toHaveTextContent('1/2')
   expect(trigger).toHaveClass('text-destructive')
-  expect(screen.queryByText('Publish video')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
   act(() => {
     updatePublication(id, {
       status: 'partial',
@@ -59,13 +65,32 @@ it('shows confirmations without opening automatically, including slow or failed 
       ],
     })
   })
-  expect(screen.queryByRole('dialog')).toBeNull()
-  fireEvent.click(trigger)
-  expect(screen.getByText('Publish video')).toBeVisible()
+  expect(screen.getByRole('dialog')).toBeVisible()
   expect(screen.getByText('wss://slow.example')).toBeVisible()
   expect(screen.getByText('No confirmation in time')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
+  // A remounted header (navigation) does not open the same result again.
+  cleanup()
+  render(<PublicationStatusButton />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('says the event is published while further relays are still answering', () => {
+  render(<PublicationStatusButton />)
+  act(() => {
+    beginPublication({
+      label: 'Publish video',
+      phase: 'publishing',
+      targets: [
+        { url: 'wss://fast.example', status: 'confirmed' },
+        { url: 'wss://slow.example', status: 'pending' },
+      ],
+    })
+  })
+  fireEvent.click(screen.getByRole('button', { name: /Publishing activity/ }))
+  expect(screen.getByText('Published — waiting for more relays…')).toBeVisible()
 })
 
 it('updates the total across publications and retries failed targets from the dropdown', async () => {
@@ -95,7 +120,8 @@ it('updates the total across publications and retries failed targets from the dr
   })
   const trigger = screen.getByRole('button', { name: /Publishing activity/ })
   expect(trigger).toHaveTextContent('1/2')
-  fireEvent.click(trigger)
+  // The failed result already opened the dropdown.
+  expect(screen.getByRole('dialog')).toBeVisible()
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry failed targets' }))
   })

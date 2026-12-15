@@ -13,10 +13,10 @@ const instance = getInstanceConfig()
 export const presetRelays: Relay[] = instance
   ? []
   : [
-      { url: 'wss://relay.nostu.be', name: 'relay.nostu.be', tags: ['read'] },
-      { url: 'wss://relay.divine.video', name: 'relay.divine.video', tags: ['read'] },
-      { url: 'wss://relay.primal.net', name: 'relay.primal.net', tags: ['read'] },
-      { url: 'wss://nos.lol', name: 'nos.lol', tags: ['read'] },
+      { url: 'wss://relay.nostu.be', name: 'relay.nostu.be', tags: ['read', 'write'] },
+      { url: 'wss://relay.divine.video', name: 'relay.divine.video', tags: ['read', 'write'] },
+      { url: 'wss://relay.primal.net', name: 'relay.primal.net', tags: ['read', 'write'] },
+      { url: 'wss://nos.lol', name: 'nos.lol', tags: ['read', 'write'] },
       { url: 'wss://offchain.pub', name: 'offchain.pub', tags: ['read'] },
       { url: 'wss://nostr.wine', name: 'nostr.wine', tags: ['read'] },
     ]

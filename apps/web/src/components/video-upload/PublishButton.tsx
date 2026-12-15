@@ -12,6 +12,8 @@ import {
 
 interface PublishButtonProps {
   isPublishing: boolean
+  /** A relay confirmed: published, other relays are still answering. */
+  publishConfirmed?: boolean
   disabled: boolean
   /** All write relays the user has configured. */
   writeRelays: string[]
@@ -32,6 +34,7 @@ function deriveLabel(url: string): string {
 
 export function PublishButton({
   isPublishing,
+  publishConfirmed = false,
   disabled,
   writeRelays,
   selectedRelays,
@@ -42,6 +45,7 @@ export function PublishButton({
 
   // Effective selection: null means all
   const effective = selectedRelays ?? writeRelays
+  const busyLabel = t(publishConfirmed ? 'upload.publishedWaiting' : 'upload.publishing')
   const allSelected = effective.length === writeRelays.length
 
   function toggle(url: string, checked: boolean) {
@@ -56,7 +60,7 @@ export function PublishButton({
     return (
       <Button type="submit" className="w-full" disabled={isPublishing || disabled}>
         {isPublishing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        {isPublishing ? t('upload.publishing') : t('upload.publishVideo')}
+        {isPublishing ? busyLabel : t('upload.publishVideo')}
       </Button>
     )
   }
@@ -70,7 +74,7 @@ export function PublishButton({
       >
         {isPublishing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {isPublishing
-          ? t('upload.publishing')
+          ? busyLabel
           : allSelected || effective.length === 0
             ? t('upload.publishVideo')
             : t('upload.publishVideoToRelays', {

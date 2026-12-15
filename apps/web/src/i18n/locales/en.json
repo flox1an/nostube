@@ -402,6 +402,7 @@
     "uploading": "Uploading...",
     "publishVideo": "Publish Video",
     "publishing": "Publishing...",
+    "publishedWaiting": "Published — waiting for more relays…",
     "videoSource": "Video Source",
     "videoUrl": "Video URL",
     "videoUrlPlaceholder": "https://example.com/video.mp4",
@@ -651,6 +652,8 @@
     "panel": {
       "videoFailed": "Upload failed",
       "signerHint": "Your signer will ask you to approve publishing.",
+      "noRelayConfirmed": "Video and thumbnail are uploaded and stay in this draft. Publishing failed: no relay confirmed the event. Check the details in the publishing status and try again.",
+      "publishFailed": "Publishing failed: {{error}}",
       "previewTitle": "How it will appear on nostube"
     },
     "storage": {

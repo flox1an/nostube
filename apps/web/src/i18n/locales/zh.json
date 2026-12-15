@@ -378,6 +378,7 @@
     "uploading": "上传中...",
     "publishVideo": "发布视频",
     "publishing": "发布中...",
+    "publishedWaiting": "已发布——正在等待更多中继…",
     "videoSource": "视频来源",
     "videoUrl": "视频 URL",
     "videoUrlPlaceholder": "https://example.com/video.mp4",
@@ -627,6 +628,8 @@
     "panel": {
       "videoFailed": "上传失败",
       "signerHint": "发布时签名器会请你批准。",
+      "noRelayConfirmed": "视频和缩略图已上传，并保留在此草稿中。发布失败：没有中继确认该事件。请在发布状态中查看详情后重试。",
+      "publishFailed": "发布失败：{{error}}",
       "previewTitle": "在 nostube 上的显示效果"
     },
     "storage": {

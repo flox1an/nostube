@@ -36,6 +36,10 @@ export interface UploadPublishPanelProps {
   publishRelays: string[] | null
   setPublishRelays: (v: string[] | null) => void
   isPublishing: boolean
+  /** A relay confirmed the event while others are still answering. */
+  publishConfirmed: boolean
+  /** Publishing failed; the uploaded files stay in the draft. */
+  publishError: string | null
   canPublish: boolean
   handleSubmit: (e: SyntheticEvent) => Promise<void>
   previewEvent: PreviewEvent | null
@@ -103,6 +107,8 @@ export function UploadPublishPanel({
   publishRelays,
   setPublishRelays,
   isPublishing,
+  publishConfirmed,
+  publishError,
   canPublish,
   handleSubmit,
   previewEvent,
@@ -228,12 +234,19 @@ export function UploadPublishPanel({
 
       <PublishButton
         isPublishing={isPublishing}
+        publishConfirmed={publishConfirmed}
         disabled={!canPublish || videoProcessing}
         writeRelays={writeRelays}
         selectedRelays={publishRelays}
         onSelectedRelaysChange={setPublishRelays}
         showRelayPicker={pro}
       />
+      {publishError && !isPublishing && (
+        <p className="flex gap-2 text-sm text-destructive" role="alert">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {publishError}
+        </p>
+      )}
       <p className="-mt-2 text-xs text-muted-foreground">
         {t('upload.panel.signerHint', {
           defaultValue: 'Your signer will ask you to approve publishing.',
@@ -258,7 +271,9 @@ export function UploadPublishPanel({
           </Button>
         ) : (
           <Button type="submit" disabled={isPublishing || !canPublish || videoProcessing}>
-            {isPublishing ? t('upload.publishing') : t('upload.publishVideo')}
+            {isPublishing
+              ? t(publishConfirmed ? 'upload.publishedWaiting' : 'upload.publishing')
+              : t('upload.publishVideo')}
           </Button>
         )}
       </div>

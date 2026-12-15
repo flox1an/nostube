@@ -24,6 +24,7 @@
     "confirmed": "{{done}} of {{total}} targets confirmed",
     "elapsed": "{{seconds}} s elapsed",
     "files": "{{done}} of {{total}} files",
+    "publishedWaiting": "Published — waiting for more relays…",
     "slow": "No new confirmation yet. Open details to see which targets are still waiting.",
     "signerWait": "Check your signing extension or signer app for an approval request.",
     "details": "Show details",

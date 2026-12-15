@@ -378,6 +378,7 @@
     "uploading": "Lädt hoch...",
     "publishVideo": "Video veröffentlichen",
     "publishing": "Wird veröffentlicht...",
+    "publishedWaiting": "Veröffentlicht – warte noch auf weitere Relays…",
     "videoSource": "Videoquelle",
     "videoUrl": "Video-URL",
     "videoUrlPlaceholder": "https://beispiel.de/video.mp4",
@@ -627,6 +628,8 @@
     "panel": {
       "videoFailed": "Upload fehlgeschlagen",
       "signerHint": "Dein Signer bittet dich, die Veröffentlichung zu bestätigen.",
+      "noRelayConfirmed": "Video und Vorschaubild sind hochgeladen und bleiben in diesem Entwurf. Veröffentlichung fehlgeschlagen: Kein Relay hat das Event bestätigt. Details stehen im Veröffentlichungsstatus; versuche es erneut.",
+      "publishFailed": "Veröffentlichung fehlgeschlagen: {{error}}",
       "previewTitle": "So erscheint es auf nostube"
     },
     "storage": {

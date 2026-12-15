@@ -24,6 +24,7 @@
     "confirmed": "{{done}} de {{total}} destinos confirmados",
     "elapsed": "{{seconds}} s transcurridos",
     "files": "{{done}} de {{total}} archivos",
+    "publishedWaiting": "Publicado: esperando a más relays…",
     "slow": "Aún no hay nuevas confirmaciones. Abre los detalles para ver qué destinos siguen esperando.",
     "signerWait": "Revisa tu extensión o aplicación de firma por si hay una solicitud de aprobación.",
     "details": "Mostrar detalles",

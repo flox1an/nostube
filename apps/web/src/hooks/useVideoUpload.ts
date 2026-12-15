@@ -60,6 +60,7 @@ import {
 } from '@/lib/video-publishing-workflow'
 import { useTranslation } from 'react-i18next'
 import { describeUploadError } from '@/lib/upload-error'
+import { PublishRelaysError } from '@nostube/widgets/publish-relays'
 
 interface BuildVideoEventParams {
   videos: VideoVariant[]
@@ -304,6 +305,8 @@ export function useVideoUpload(
   const [workflowState, setWorkflowState] = useState<WorkflowState<PublishedVideo> | null>(null)
   const [publishSummary, setPublishSummary] = useState<PublishSummary>({ fallbackUrls: [] })
   const [publishRelays, setPublishRelays] = useState<string[] | null>(null) // null = use all write relays
+  // A relay confirmed the video event: it is published while other relays are still answering.
+  const [publishConfirmed, setPublishConfirmed] = useState(false)
 
   // Subtitles state
   const [subtitles, setSubtitles] = useState<SubtitleVariant[]>(initialDraft?.subtitles || [])
@@ -1038,6 +1041,7 @@ export function useVideoUpload(
     e.preventDefault()
 
     setPublishSummary({ fallbackUrls: [] })
+    setPublishConfirmed(false)
 
     let thumbnailUploadedBlobs: BlobDescriptor[] = []
     let thumbnailMirroredBlobs: BlobDescriptor[] = []
@@ -1140,6 +1144,7 @@ export function useVideoUpload(
           const publishedEvent = await publish({
             event: event as { kind: number; content: string; created_at: number; tags: string[][] },
             relays: relaysToPublishTo,
+            onConfirmed: () => setPublishConfirmed(true),
           })
 
           // Publish kind 1063 events for mirrored blobs (non-blocking).
@@ -1426,6 +1431,14 @@ export function useVideoUpload(
     uploadProgress,
     uploadError,
     workflowState,
+    publishConfirmed,
+    // The files are on the servers either way; only the relays failed when none confirmed.
+    publishError:
+      workflowState?.phase === 'failed'
+        ? workflowState.error instanceof PublishRelaysError
+          ? t('upload.panel.noRelayConfirmed')
+          : t('upload.panel.publishFailed', { error: workflowState.error?.message })
+        : null,
     browserTranscodeState,
     publishSummary,
     publishRelays,

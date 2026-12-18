@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.108] - 2026-12-18
+
+### Changed
+
+- Seeking with the arrow keys or a double tap now jumps immediately on every press, like YouTube. The big seek numbers on the left and right are gone; the playhead in the progress bar grows into a pill showing the running total (`+10`, `+15`, `-5`) and fades back to the dot after a second. The same player change applies to the web app, the embed and the standalone site.
+
 ## [0.2.107] - 2026-12-15
 
 ### Changed

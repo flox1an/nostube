@@ -21,7 +21,6 @@ import { usePlaybackEngine } from './engines'
 import { ControlBar } from './ControlBar'
 import { LoadingSpinner } from './LoadingSpinner'
 import { TouchOverlay } from './TouchOverlay'
-import { SeekIndicator } from './SeekIndicator'
 import { PlayPauseOverlay } from '../components/PlayPauseOverlay'
 import { blurHashToDataURL } from '@nostube/core/blurhashDataURL'
 import { useDesktopPlayerControls, usePlatform } from '../platform'
@@ -386,19 +385,20 @@ export const VideoPlayer = React.memo(function VideoPlayer({
     setIsSeeking(seeking)
   }, [])
 
-  // Seek accumulator for arrow keys and touch
-  const handleAccumulatedSeek = useCallback(
+  // Arrow keys and double tap seek immediately; the progress bar shows the running total.
+  // Read the video's currentTime so quick repeated presses stack before React state catches up.
+  const handleSeekDelta = useCallback(
     (deltaSeconds: number) => {
-      const targetTime = playback.currentTime + deltaSeconds
-      playback.seek(Math.max(0, Math.min(playback.duration || Infinity, targetTime)))
+      const video = videoRef.current
+      if (!video) return
+      playback.seek(video.currentTime + deltaSeconds)
     },
-    [playback]
+    [playback, videoRef]
   )
 
-  const { addSeek, accumulatedTime, isAccumulating, direction } = useSeekAccumulator({
-    onSeek: handleAccumulatedSeek,
+  const { addSeek, accumulatedTime, isAccumulating } = useSeekAccumulator({
+    onSeek: handleSeekDelta,
     stepSize: 5,
-    debounceMs: 500,
   })
 
   // Adaptive quality - auto-downgrade on buffering/slow network (only for non-HLS)
@@ -1329,13 +1329,6 @@ export const VideoPlayer = React.memo(function VideoPlayer({
       {/* Play/Pause overlay */}
       <PlayPauseOverlay videoRef={videoRef} userInitiatedRef={userInitiatedRef} />
 
-      {/* Seek indicator for accumulated seeks */}
-      <SeekIndicator
-        accumulatedTime={accumulatedTime}
-        isVisible={isAccumulating}
-        direction={direction}
-      />
-
       {/* Touch overlay for mobile */}
       {isMobile && (
         <TouchOverlay
@@ -1359,6 +1352,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
           onPause={handlePause}
           onSeek={playback.seek}
           onSeekingChange={handleSeekingChange}
+          seekIndicator={{ delta: accumulatedTime, active: isAccumulating }}
           volume={playback.volume}
           isMuted={playback.isMuted}
           onVolumeChange={playback.setVolume}

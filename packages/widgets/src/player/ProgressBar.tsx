@@ -13,6 +13,8 @@ interface ProgressBarProps {
   bufferedPercentage: number
   onSeek: (time: number) => void
   onSeekingChange?: (isSeeking: boolean) => void
+  /** Running total of arrow-key / double-tap seeks; the playhead grows into a pill showing it. */
+  seekIndicator?: { delta: number; active: boolean }
   showTimelineMarkers?: boolean
   eventId?: string
   authorPubkey?: string
@@ -33,6 +35,7 @@ export const ProgressBar = memo(function ProgressBar({
   eventId,
   authorPubkey,
   chapters = [],
+  seekIndicator,
 }: ProgressBarProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [isHovering, setIsHovering] = useState(false)
@@ -244,6 +247,11 @@ export const ProgressBar = memo(function ProgressBar({
     return isMobile ? 'w-5 h-5' : 'w-3 h-3'
   }
 
+  // Arrow-key / double-tap seek total: the playhead grows into a pill showing "+10", "-5", …
+  const seekDelta = seekIndicator?.active ? seekIndicator.delta : 0
+  const showSeekPill = seekDelta !== 0
+  const seekLabel = `${seekDelta > 0 ? '+' : '-'}${Math.abs(seekDelta)}`
+
   return (
     <div
       ref={containerRef}
@@ -351,17 +359,32 @@ export const ProgressBar = memo(function ProgressBar({
             />
           ))}
 
-          {/* Scrubber - always visible, grows on hover/touch, larger on mobile */}
+          {/* Scrubber - always visible, grows on hover/touch, larger on mobile.
+              On arrow-key / double-tap seeks it grows into a pill showing the running total. */}
           {/* Disable transitions during drag for immediate response */}
           <div
-            className={`absolute bg-primary rounded-full shadow-md z-30 ${isSeeking ? '' : 'transition-all'} ${getScrubberSize()}`}
+            className={`absolute bg-primary rounded-full shadow-md z-30 flex items-center justify-center overflow-hidden text-white ${
+              isSeeking ? '' : `transition-all ease-out ${showSeekPill ? 'duration-200' : ''}`
+            } ${getScrubberSize()}`}
             style={{
               left: `${displayPercentage}%`,
               top: '50%',
               transform: 'translate(-50%, -50%)',
               willChange: isSeeking ? 'left' : 'auto',
+              ...(showSeekPill && {
+                width: `${Math.max(44, 18 + seekLabel.length * 7)}px`,
+                height: isMobile ? '28px' : '24px',
+              }),
             }}
-          />
+          >
+            <span
+              className={`text-xs font-semibold tabular-nums whitespace-nowrap transition-opacity duration-150 ${
+                showSeekPill ? 'opacity-100 delay-75' : 'opacity-0'
+              }`}
+            >
+              {seekLabel}
+            </span>
+          </div>
         </div>
       </div>
     </div>

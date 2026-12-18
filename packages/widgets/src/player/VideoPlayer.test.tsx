@@ -59,10 +59,6 @@ vi.mock('./TouchOverlay', () => ({
   TouchOverlay: () => null,
 }))
 
-vi.mock('./SeekIndicator', () => ({
-  SeekIndicator: () => null,
-}))
-
 vi.mock('./engines', () => ({
   usePlaybackEngine: ({ videoUrl }: { videoUrl: string | null }) => ({
     mode: 'native',
@@ -101,7 +97,6 @@ vi.mock('./hooks', () => ({
     addSeek: vi.fn(),
     accumulatedTime: 0,
     isAccumulating: false,
-    direction: null,
   }),
   useAdaptiveQuality: () => undefined,
   useValidatedTextTracks: (tracks: unknown[]) => ({

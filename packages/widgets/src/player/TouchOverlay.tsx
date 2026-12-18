@@ -166,7 +166,7 @@ interface SeekRippleProps {
 
 /**
  * Simple ripple effect for touch feedback
- * The accumulated time display is handled by SeekIndicator
+ * The accumulated time is shown as a pill on the progress bar's playhead
  */
 function SeekRipple({ side, x, y }: SeekRippleProps) {
   return (

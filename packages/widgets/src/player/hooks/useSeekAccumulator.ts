@@ -3,86 +3,72 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 interface UseSeekAccumulatorProps {
   onSeek: (deltaSeconds: number) => void
   stepSize?: number
-  debounceMs?: number
+  /** How long the accumulated total stays on screen after the last seek. */
+  displayMs?: number
 }
 
 interface UseSeekAccumulatorResult {
-  /** Add to the accumulated seek time (positive = forward, negative = backward) */
+  /** Seek immediately and add the step to the accumulated total (positive = forward) */
   addSeek: (direction: 'forward' | 'backward', customStepSize?: number) => void
   /** Current accumulated seek time (for display) */
   accumulatedTime: number
-  /** Whether we're currently accumulating (for showing indicator) */
+  /** Whether the total is still shown */
   isAccumulating: boolean
-  /** Direction of current accumulation */
-  direction: 'forward' | 'backward' | null
 }
 
 /**
- * Hook for accumulating seek operations with debounced execution
- *
- * Multiple quick seeks (within debounceMs) accumulate and show "+10", "+15", etc.
- * The actual seek happens after debounceMs of no activity.
+ * Seeks immediately on every call, like YouTube's arrow keys: the video jumps right away while the
+ * progress bar total ("+5", "+10", …) counts up and clears once the presses stop.
  */
 export function useSeekAccumulator({
   onSeek,
   stepSize = 5,
-  debounceMs = 1000,
+  displayMs = 1000,
 }: UseSeekAccumulatorProps): UseSeekAccumulatorResult {
   const [accumulatedTime, setAccumulatedTime] = useState(0)
   const [isAccumulating, setIsAccumulating] = useState(false)
-  const [direction, setDirection] = useState<'forward' | 'backward' | null>(null)
 
-  const debounceTimeoutRef = useRef<number | null>(null)
+  const displayTimeoutRef = useRef<number | null>(null)
   const accumulatedRef = useRef(0)
+  const onSeekRef = useRef(onSeek)
 
-  // Clear the debounce timeout
-  const clearDebounce = useCallback(() => {
-    if (debounceTimeoutRef.current !== null) {
-      clearTimeout(debounceTimeoutRef.current)
-      debounceTimeoutRef.current = null
+  useEffect(() => {
+    onSeekRef.current = onSeek
+  }, [onSeek])
+
+  const clearDisplayTimeout = useCallback(() => {
+    if (displayTimeoutRef.current !== null) {
+      clearTimeout(displayTimeoutRef.current)
+      displayTimeoutRef.current = null
     }
   }, [])
 
-  // Execute the accumulated seek
-  const executeSeek = useCallback(() => {
-    if (accumulatedRef.current !== 0) {
-      onSeek(accumulatedRef.current)
-    }
-    accumulatedRef.current = 0
-    setAccumulatedTime(0)
-    setIsAccumulating(false)
-    setDirection(null)
-  }, [onSeek])
-
-  // Add to accumulated seek time
   const addSeek = useCallback(
     (dir: 'forward' | 'backward', customStepSize?: number) => {
       const step = customStepSize ?? stepSize
       const delta = dir === 'forward' ? step : -step
+      onSeekRef.current(delta)
       accumulatedRef.current += delta
 
       setAccumulatedTime(accumulatedRef.current)
       setIsAccumulating(true)
-      setDirection(accumulatedRef.current >= 0 ? 'forward' : 'backward')
 
-      // Clear existing timeout and set new one
-      clearDebounce()
-      debounceTimeoutRef.current = window.setTimeout(executeSeek, debounceMs)
+      clearDisplayTimeout()
+      displayTimeoutRef.current = window.setTimeout(() => {
+        displayTimeoutRef.current = null
+        accumulatedRef.current = 0
+        setAccumulatedTime(0)
+        setIsAccumulating(false)
+      }, displayMs)
     },
-    [stepSize, debounceMs, clearDebounce, executeSeek]
+    [stepSize, displayMs, clearDisplayTimeout]
   )
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      clearDebounce()
-    }
-  }, [clearDebounce])
+  useEffect(() => clearDisplayTimeout, [clearDisplayTimeout])
 
   return {
     addSeek,
     accumulatedTime,
     isAccumulating,
-    direction,
   }
 }

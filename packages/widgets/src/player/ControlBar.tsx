@@ -36,6 +36,8 @@ interface ControlBarProps {
   onPause: () => void
   onSeek: (time: number) => void
   onSeekingChange?: (isSeeking: boolean) => void
+  /** Running total of arrow-key / double-tap seeks, shown as a pill on the playhead. */
+  seekIndicator?: { delta: number; active: boolean }
 
   // Volume
   volume: number
@@ -103,6 +105,7 @@ export const ControlBar = memo(function ControlBar({
   onPause,
   onSeek,
   onSeekingChange,
+  seekIndicator,
   volume,
   isMuted,
   onVolumeChange,
@@ -170,6 +173,7 @@ export const ControlBar = memo(function ControlBar({
             bufferedPercentage={bufferedPercentage}
             onSeek={onSeek}
             onSeekingChange={onSeekingChange}
+            seekIndicator={seekIndicator}
             eventId={eventId}
             authorPubkey={authorPubkey}
             chapters={chapters}

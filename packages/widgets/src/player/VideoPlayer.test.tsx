@@ -22,6 +22,48 @@ vi.mock('../host', () => ({
 
 const ladder = vi.hoisted(() => ({ hasMore: false, tryNext: vi.fn() }))
 
+const player = vi.hoisted(() => ({
+  state: {
+    isPlaying: false,
+    currentTime: 0,
+    duration: 0,
+    volume: 1,
+    isMuted: false,
+    bufferedPercentage: 0,
+    isBuffering: false,
+    playbackRate: 1,
+  },
+  play: vi.fn(),
+  pause: vi.fn(),
+  seek: vi.fn(),
+  setVolume: vi.fn(),
+  toggleMute: vi.fn(),
+  setPlaybackRate: vi.fn(),
+  addSeek: vi.fn(),
+  showControls: vi.fn(),
+}))
+
+beforeEach(() => {
+  Object.assign(player.state, {
+    isPlaying: false,
+    currentTime: 0,
+    duration: 0,
+    volume: 1,
+    isMuted: false,
+    bufferedPercentage: 0,
+    isBuffering: false,
+    playbackRate: 1,
+  })
+  player.play.mockClear()
+  player.pause.mockClear()
+  player.seek.mockClear()
+  player.setVolume.mockClear()
+  player.toggleMute.mockClear()
+  player.setPlaybackRate.mockClear()
+  player.addSeek.mockClear()
+  player.showControls.mockClear()
+})
+
 vi.mock('../hooks/useMediaUrls', () => ({
   useMediaUrls: ({ urls }: { urls: string[] }) => ({
     ladder: {
@@ -46,8 +88,19 @@ vi.mock('../components/PlayPauseOverlay', () => ({
 }))
 
 vi.mock('./ControlBar', () => ({
-  ControlBar: ({ onToggleFullscreen }: { onToggleFullscreen: () => void }) => (
-    <button onClick={onToggleFullscreen}>Fullscreen</button>
+  ControlBar: ({
+    onToggleFullscreen,
+    captionsEnabled,
+  }: {
+    onToggleFullscreen: () => void
+    captionsEnabled?: boolean
+  }) => (
+    <>
+      <button onClick={onToggleFullscreen}>Fullscreen</button>
+      {captionsEnabled !== undefined && (
+        <span data-testid="captions-enabled">{String(captionsEnabled)}</span>
+      )}
+    </>
   ),
 }))
 
@@ -74,27 +127,20 @@ vi.mock('./engines', () => ({
 }))
 vi.mock('./hooks', () => ({
   usePlayerState: () => ({
-    isPlaying: false,
-    currentTime: 0,
-    duration: 0,
-    play: vi.fn(),
-    pause: vi.fn(),
-    seek: vi.fn(),
-    volume: 1,
-    isMuted: false,
-    setVolume: vi.fn(),
-    toggleMute: vi.fn(),
-    bufferedPercentage: 0,
-    isBuffering: false,
-    playbackRate: 1,
-    setPlaybackRate: vi.fn(),
+    ...player.state,
+    play: player.play,
+    pause: player.pause,
+    seek: player.seek,
+    setVolume: player.setVolume,
+    toggleMute: player.toggleMute,
+    setPlaybackRate: player.setPlaybackRate,
   }),
   useControlsVisibility: () => ({
     isVisible: true,
-    showControls: vi.fn(),
+    showControls: player.showControls,
   }),
   useSeekAccumulator: () => ({
-    addSeek: vi.fn(),
+    addSeek: player.addSeek,
     accumulatedTime: 0,
     isAccumulating: false,
   }),
@@ -378,6 +424,206 @@ describe('VideoPlayer debug overlay', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Player debug information' })).toBeNull()
+  })
+})
+
+describe('VideoPlayer keyboard shortcuts', () => {
+  const baseProps = { urls: ['https://example.com/video.mp4'], textTracks: [], mime: 'video/mp4' }
+
+  const pressKey = (key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, cancelable: true, ...init })
+    act(() => {
+      window.dispatchEvent(event)
+    })
+    return event
+  }
+
+  beforeEach(() => {
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('calls the playlist handlers for Shift+N and Shift+P', () => {
+    const onNextTrack = vi.fn()
+    const onPreviousTrack = vi.fn()
+    render(
+      <VideoPlayer {...baseProps} onNextTrack={onNextTrack} onPreviousTrack={onPreviousTrack} />
+    )
+
+    expect(pressKey('N', { shiftKey: true }).defaultPrevented).toBe(true)
+    expect(onNextTrack).toHaveBeenCalledOnce()
+    expect(pressKey('P', { shiftKey: true }).defaultPrevented).toBe(true)
+    expect(onPreviousTrack).toHaveBeenCalledOnce()
+  })
+
+  it('leaves Shift+N and Shift+P alone without playlist handlers', () => {
+    render(<VideoPlayer {...baseProps} />)
+
+    expect(pressKey('N', { shiftKey: true }).defaultPrevented).toBe(false)
+    expect(pressKey('P', { shiftKey: true }).defaultPrevented).toBe(false)
+  })
+
+  it('seeks to the next and previous chapter with Ctrl or Alt and Arrow keys', () => {
+    player.state.currentTime = 15
+    render(
+      <VideoPlayer
+        {...baseProps}
+        chapters={[
+          { startTime: 20, title: 'Second' },
+          { startTime: 10, title: 'First' },
+          { startTime: 60, title: 'Third' },
+        ]}
+      />
+    )
+
+    pressKey('ArrowRight', { ctrlKey: true })
+    expect(player.seek).toHaveBeenLastCalledWith(20)
+
+    pressKey('ArrowLeft', { altKey: true })
+    expect(player.seek).toHaveBeenLastCalledWith(10)
+  })
+
+  it('falls back to the start when there is no matching previous chapter', () => {
+    player.state.currentTime = 5
+    render(<VideoPlayer {...baseProps} chapters={[{ startTime: 10, title: 'First' }]} />)
+
+    expect(pressKey('ArrowLeft', { ctrlKey: true }).defaultPrevented).toBe(true)
+    expect(player.seek).toHaveBeenLastCalledWith(0)
+  })
+
+  it('ignores chapters with a negative start time and empty chapter lists', () => {
+    render(<VideoPlayer {...baseProps} chapters={[{ startTime: -5, title: 'Invalid' }]} />)
+    const withInvalid = pressKey('ArrowRight', { ctrlKey: true })
+    expect(withInvalid.defaultPrevented).toBe(false)
+    expect(player.seek).not.toHaveBeenCalled()
+
+    cleanup()
+    render(<VideoPlayer {...baseProps} />)
+    const withoutChapters = pressKey('ArrowRight', { ctrlKey: true })
+    expect(withoutChapters.defaultPrevented).toBe(false)
+    expect(player.seek).not.toHaveBeenCalled()
+  })
+
+  it('adjusts volume with ArrowUp and ArrowDown and clamps it to 0..1', () => {
+    player.state.volume = 0.5
+    const { rerender } = render(<VideoPlayer {...baseProps} className="first" />)
+
+    pressKey('ArrowUp')
+    expect(player.setVolume.mock.lastCall?.[0]).toBeCloseTo(0.55)
+    pressKey('ArrowDown')
+    expect(player.setVolume.mock.lastCall?.[0]).toBeCloseTo(0.45)
+
+    player.state.volume = 0.98
+    rerender(<VideoPlayer {...baseProps} className="second" />)
+    pressKey('ArrowUp')
+    expect(player.setVolume).toHaveBeenLastCalledWith(1)
+
+    player.state.volume = 0.02
+    rerender(<VideoPlayer {...baseProps} className="third" />)
+    pressKey('ArrowDown')
+    expect(player.setVolume).toHaveBeenLastCalledWith(0)
+  })
+
+  it('seeks to the start and end with Home and End', () => {
+    player.state.duration = 120
+    render(<VideoPlayer {...baseProps} />)
+
+    pressKey('Home')
+    expect(player.seek).toHaveBeenLastCalledWith(0)
+    pressKey('End')
+    expect(player.seek).toHaveBeenLastCalledWith(120)
+  })
+
+  it('steps playback speed with < and > from a preset or unmatched rate', () => {
+    player.state.playbackRate = 1
+    const { rerender } = render(<VideoPlayer {...baseProps} className="preset" />)
+
+    pressKey('>')
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(1.25)
+    pressKey('<')
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(0.75)
+
+    player.state.playbackRate = 1.1
+    rerender(<VideoPlayer {...baseProps} className="unmatched" />)
+    pressKey('>')
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(1.25)
+    pressKey('<')
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(1)
+  })
+
+  it('clamps playback speed at the ends of the preset list', () => {
+    player.state.playbackRate = 0.25
+    const { rerender } = render(<VideoPlayer {...baseProps} className="min" />)
+
+    pressKey('<')
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(0.25)
+
+    player.state.playbackRate = 2
+    rerender(<VideoPlayer {...baseProps} className="max" />)
+    pressKey('>')
+    expect(player.setPlaybackRate).toHaveBeenLastCalledWith(2)
+  })
+
+  it('steps a frame with period and comma only while paused', () => {
+    const { container } = render(<VideoPlayer {...baseProps} />)
+    const video = container.querySelector('video')!
+    Object.defineProperty(video, 'currentTime', {
+      configurable: true,
+      writable: true,
+      value: 10,
+    })
+    Object.defineProperty(video, 'paused', { configurable: true, value: true })
+
+    pressKey('.')
+    expect(player.seek).toHaveBeenLastCalledWith(10 + 1 / 30)
+    pressKey(',')
+    expect(player.seek).toHaveBeenLastCalledWith(10 - 1 / 30)
+
+    Object.defineProperty(video, 'currentTime', {
+      configurable: true,
+      writable: true,
+      value: 0,
+    })
+    pressKey(',')
+    expect(player.seek).toHaveBeenLastCalledWith(0)
+
+    Object.defineProperty(video, 'paused', { configurable: true, value: false })
+    player.seek.mockClear()
+    expect(pressKey('.').defaultPrevented).toBe(false)
+    expect(player.seek).not.toHaveBeenCalled()
+  })
+
+  it('toggles captions with C only when text tracks exist', () => {
+    const { unmount } = render(
+      <VideoPlayer
+        {...baseProps}
+        textTracks={[{ lang: 'en', url: 'https://example.com/en.vtt' }]}
+      />
+    )
+    expect(screen.getByTestId('captions-enabled')).toHaveTextContent('false')
+
+    expect(pressKey('C').defaultPrevented).toBe(true)
+    expect(screen.getByTestId('captions-enabled')).toHaveTextContent('true')
+    pressKey('c')
+    expect(screen.getByTestId('captions-enabled')).toHaveTextContent('false')
+    unmount()
+
+    render(<VideoPlayer {...baseProps} />)
+    expect(pressKey('c').defaultPrevented).toBe(false)
+    expect(screen.getByTestId('captions-enabled')).toHaveTextContent('false')
+  })
+
+  it('toggles cinema mode once with T', () => {
+    const onToggleCinemaMode = vi.fn()
+    render(<VideoPlayer {...baseProps} onToggleCinemaMode={onToggleCinemaMode} />)
+
+    pressKey('t')
+    expect(onToggleCinemaMode).toHaveBeenCalledOnce()
   })
 })
 

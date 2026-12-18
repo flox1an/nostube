@@ -362,6 +362,25 @@ describe('VideoPlayer Tauri fullscreen', () => {
   })
 })
 
+describe('VideoPlayer debug overlay', () => {
+  it('toggles the debug information with D and closes it with Escape', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
+
+    render(
+      <VideoPlayer urls={['https://example.com/video.mp4']} textTracks={[]} mime="video/mp4" />
+    )
+    expect(screen.queryByRole('dialog', { name: 'Player debug information' })).toBeNull()
+
+    fireEvent.keyDown(window, { key: 'd' })
+    expect(screen.getByRole('dialog', { name: 'Player debug information' })).toBeInTheDocument()
+    expect(screen.getByText('Engine')).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Player debug information' })).toBeNull()
+  })
+})
+
 describe('VideoPlayer mobile rotation', () => {
   it('fills the viewport only while a playing video is rotated to landscape', async () => {
     const orientation = new EventTarget() as MediaQueryList

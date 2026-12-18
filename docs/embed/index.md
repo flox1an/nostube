@@ -80,15 +80,27 @@ Example: start at 30 seconds, loop, no overlay, red buttons:
 
 **Keyboard.** When the player has focus:
 
-| Key      | Action                           |
-| -------- | -------------------------------- |
-| Space, K | Play or pause                    |
-| M        | Mute or unmute                   |
-| ← / →    | Back or forward 5 seconds        |
-| J / L    | Back or forward 10 seconds       |
-| F        | Fullscreen                       |
-| P        | Picture-in-picture               |
-| 0 to 9   | Jump to 0 % to 90 % of the video |
+| Key                   | Action                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| Space, K              | Play or pause                                                                        |
+| M                     | Mute or unmute                                                                       |
+| ← / →                 | Back or forward 5 seconds                                                            |
+| J / L                 | Back or forward 10 seconds                                                           |
+| ↑ / ↓                 | Volume up or down 5 %                                                                |
+| 0 to 9                | Jump to 0 % to 90 % of the video                                                     |
+| Home / End            | Jump to the start or end                                                             |
+| , / .                 | Previous or next frame while paused                                                  |
+| < / >                 | Slower or faster playback (0.25× to 2×)                                              |
+| Ctrl or ⌥ + ← / →     | Previous or next chapter                                                             |
+| C                     | Toggle captions                                                                      |
+| F                     | Fullscreen                                                                           |
+| P                     | Picture-in-picture                                                                   |
+| T                     | Theater mode                                                                         |
+| Shift + N / Shift + P | Next or previous video in a playlist                                                 |
+| D                     | Show or hide the debug overlay (engine, quality, resolution, buffer, frames, source) |
+| Escape                | Close the debug overlay                                                              |
+
+Arrow keys and double taps on the left or right side of the player seek 5 seconds per press. Presses add up: the playhead grows into a pill showing the running total (`+10`, `+15`, `-5`) and fades back to a dot after a second. Holding a key repeats the seek at the keyboard repeat rate.
 
 **Sources.** The player plays the video variants listed in the event, including HLS and DASH streams. If a URL fails, it tries the other variants and the Blossom servers in the author's server list (kind 10063).
 

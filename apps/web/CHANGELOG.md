@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.109] - 2026-12-18
+
+### Added
+
+- Pressing `D` in the player toggles a debug overlay with engine, quality, video resolution, buffer, dropped frames, volume, playback rate, state, sources and the current media URL. `Escape` or the close button hides it. It works in the web app, the embed and the standalone site.
+- The player follows YouTube's keyboard shortcuts more closely: `C` toggles captions, `↑`/`↓` change volume by 5%, `Home`/`End` jump to start or end, `,`/`.` step frames while paused, `<`/`>` change playback speed, `Ctrl`/`Option` with `←`/`→` jumps chapters, and `Shift+N`/`Shift+P` go to the next or previous playlist video.
+- Player shortcuts are documented in the web app docs and the embed docs.
+
+### Fixed
+
+- `T` toggled theater mode twice on the video page and appeared to do nothing; it now toggles once.
+- `,` and `.` stepped frames instead of jumping between playlist videos; playlist navigation moved to `Shift+N` and `Shift+P`.
+- `Shift+P` opened picture-in-picture instead of going to the previous playlist video; plain `P` stays picture-in-picture.
+
 ## [0.2.108] - 2026-12-18
 
 ### Changed

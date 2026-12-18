@@ -33,7 +33,6 @@ import {
   useVideoPlayPosition,
   useUltraWideVideo,
   usePlaylistNavigation,
-  useVideoKeyboardShortcuts,
   useVideoServerAvailability,
   useUserBlossomServers,
   useVideoHistory,
@@ -509,15 +508,6 @@ function VideoPageContent() {
     source: playlistParam ? 'playlist' : 'video',
     sourceDetail: playlistParam ?? undefined,
     relayHint: hintRelays[0],
-  })
-
-  // Use keyboard shortcuts hook
-  useVideoKeyboardShortcuts({
-    videoElement: activeVideoElement,
-    toggleCinemaMode,
-    onPreviousVideo: prevPlaylistVideo ? navigateToPrevious : undefined,
-    onNextVideo: nextPlaylistVideo ? navigateToNext : undefined,
-    isPlaylistMode: !!playlistParam,
   })
 
   // Share state

@@ -46,7 +46,7 @@ interface SettingsMenuProps {
   onToggleLoop?: () => void
 }
 
-const PLAYBACK_SPEEDS = [
+export const PLAYBACK_SPEEDS = [
   { label: '0.25x', value: 0.25 },
   { label: '0.5x', value: 0.5 },
   { label: '0.75x', value: 0.75 },

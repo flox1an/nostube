@@ -38,7 +38,6 @@ export { useBlockedPubkeys, useReportedPubkeys } from './useReportedPubkeys'
 // ============================================================================
 
 export { useVideoPlayPosition } from './useVideoPlayPosition'
-export { useVideoKeyboardShortcuts } from './useVideoKeyboardShortcuts'
 export { useVideoHistory } from './useVideoHistory'
 
 export { useVideoViewTracking } from './useVideoViewTracking'

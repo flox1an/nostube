@@ -13,6 +13,32 @@ viewport; rotating back restores the page. In browsers that require a tap for
 native fullscreen, browser controls may remain visible. Use the fullscreen
 button to request native fullscreen.
 
+## Video player shortcuts
+
+The video page, shorts, embed and standalone site share one player. When the player has focus:
+
+| Key                  | Action                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| Space, K             | Play or pause                                                                        |
+| M                    | Mute or unmute                                                                       |
+| ← / →                | Back or forward 5 seconds                                                            |
+| J / L                | Back or forward 10 seconds                                                           |
+| ↑ / ↓                | Volume up or down 5 %                                                                |
+| 0 to 9               | Jump to 0 % to 90 % of the video                                                     |
+| Home / End           | Jump to the start or end                                                             |
+| , / .                | Previous or next frame while paused                                                  |
+| < / >                | Slower or faster playback (0.25× to 2×)                                              |
+| Ctrl or ⌥ + ← / →    | Previous or next chapter                                                             |
+| C                    | Toggle captions                                                                      |
+| F                    | Fullscreen                                                                           |
+| P                    | Picture-in-picture                                                                   |
+| T                    | Theater mode                                                                         |
+| Shift + N, Shift + P | Next or previous video in a playlist                                                 |
+| D                    | Show or hide the debug overlay (engine, quality, resolution, buffer, frames, source) |
+| Escape               | Close the debug overlay                                                              |
+
+Arrow keys and double taps on the left or right side of the player seek 5 seconds per press. Presses add up: the playhead grows into a pill showing the running total (`+10`, `+15`, `-5`) and fades back to a dot after a second. Holding a key repeats the seek at the keyboard repeat rate.
+
 ## Livestreams
 
 **Live** opens `/live`, the streams across Nostr ([NIP-53](https://github.com/nostr-protocol/nips/blob/master/53.md) kind `30311`) from the last 24 hours, in the tabs **Live now**, **Scheduled** (next start first) and **Ended** (`/live?status=planned`, `/live?status=ended`); a stream opens at `/live/<naddr>`. Nostube does not host streams, pay zaps or publish presence. Guests can watch and read; signed-in accounts send kind `1311` chat through their existing signer.

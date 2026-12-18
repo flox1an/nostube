@@ -21,6 +21,8 @@ import { usePlaybackEngine } from './engines'
 import { ControlBar } from './ControlBar'
 import { LoadingSpinner } from './LoadingSpinner'
 import { TouchOverlay } from './TouchOverlay'
+import { PlayerDebugOverlay } from './PlayerDebugOverlay'
+import { PLAYBACK_SPEEDS } from './SettingsMenu'
 import { PlayPauseOverlay } from '../components/PlayPauseOverlay'
 import { blurHashToDataURL } from '@nostube/core/blurhashDataURL'
 import { useDesktopPlayerControls, usePlatform } from '../platform'
@@ -70,6 +72,7 @@ interface VideoPlayerProps {
 }
 
 const LOOP_STORAGE_KEY = 'nostube:video-loop'
+const PLAYBACK_RATES = PLAYBACK_SPEEDS.map(speed => speed.value)
 // After this long without a playable frame, check whether the source server answers at all.
 const STARTUP_FAILOVER_TIMEOUT_MS = 3500
 // A server that answers stays the source until this cap: large files can need ~20s before the
@@ -125,6 +128,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
   const [captionsEnabled, setCaptionsEnabled] = useState(false)
   const [selectedSubtitleLang, setSelectedSubtitleLang] = useState('')
   const [isSeeking, setIsSeeking] = useState(false)
+  const [showDebug, setShowDebug] = useState(false)
 
   // Loop state - use prop if provided, otherwise use localStorage
   const [loopEnabled, setLoopEnabled] = useState(() => {
@@ -377,7 +381,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
   const { isVisible: controlsVisible, showControls } = useControlsVisibility({
     isPlaying: playback.isPlaying,
     isSeeking,
-    hideDelay: 2000,
+    hideDelay: 1337,
   })
 
   // Handle seeking state change from progress bar
@@ -999,6 +1003,13 @@ export const VideoPlayer = React.memo(function VideoPlayer({
   }, [showControls, addSeek])
 
   // Keyboard shortcuts for player controls
+  const sortedChapters = useMemo(
+    () =>
+      (chapters ?? [])
+        .filter(chapter => chapter.startTime >= 0)
+        .sort((a, b) => a.startTime - b.startTime),
+    [chapters]
+  )
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if user is typing in an input
@@ -1009,6 +1020,39 @@ export const VideoPlayer = React.memo(function VideoPlayer({
         target.tagName === 'SELECT' ||
         target.isContentEditable
       ) {
+        return
+      }
+
+      // YouTube's Shift+N / Shift+P: next / previous video in a playlist.
+      if (e.shiftKey && (e.key === 'N' || e.key === 'n')) {
+        if (onNextTrack) {
+          e.preventDefault()
+          showControls()
+          onNextTrack()
+        }
+        return
+      }
+      if (e.shiftKey && (e.key === 'P' || e.key === 'p')) {
+        if (onPreviousTrack) {
+          e.preventDefault()
+          showControls()
+          onPreviousTrack()
+        }
+        return
+      }
+
+      // YouTube's Ctrl+Arrow (Windows) / Option+Arrow (Mac): previous / next chapter.
+      if ((e.ctrlKey || e.altKey) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        if (sortedChapters.length === 0) return
+        e.preventDefault()
+        showControls()
+        const forward = e.key === 'ArrowRight'
+        const targetChapter = forward
+          ? sortedChapters.find(chapter => chapter.startTime > playback.currentTime + 0.5)
+          : [...sortedChapters]
+              .reverse()
+              .find(chapter => chapter.startTime < playback.currentTime - 1)
+        playback.seek(targetChapter?.startTime ?? 0)
         return
       }
 
@@ -1028,6 +1072,14 @@ export const VideoPlayer = React.memo(function VideoPlayer({
         case 'M':
           e.preventDefault()
           playback.toggleMute()
+          break
+        case 'ArrowUp':
+        case 'ArrowDown':
+          e.preventDefault()
+          showControls()
+          playback.setVolume(
+            Math.max(0, Math.min(1, playback.volume + (e.key === 'ArrowUp' ? 0.05 : -0.05)))
+          )
           break
         case 'ArrowLeft':
           e.preventDefault()
@@ -1051,6 +1103,57 @@ export const VideoPlayer = React.memo(function VideoPlayer({
           showControls()
           addSeek('forward', 10)
           break
+        case 'Home':
+          e.preventDefault()
+          showControls()
+          playback.seek(0)
+          break
+        case 'End':
+          e.preventDefault()
+          showControls()
+          playback.seek(playback.duration || 0)
+          break
+        case '<':
+        case '>': {
+          e.preventDefault()
+          showControls()
+          const currentIndex = PLAYBACK_RATES.indexOf(playback.playbackRate)
+          if (e.key === '<') {
+            playback.setPlaybackRate(
+              currentIndex > 0
+                ? PLAYBACK_RATES[currentIndex - 1]
+                : currentIndex === -1
+                  ? ([...PLAYBACK_RATES].reverse().find(rate => rate < playback.playbackRate) ?? 1)
+                  : PLAYBACK_RATES[0]
+            )
+          } else {
+            playback.setPlaybackRate(
+              currentIndex >= 0 && currentIndex < PLAYBACK_RATES.length - 1
+                ? PLAYBACK_RATES[currentIndex + 1]
+                : currentIndex === -1
+                  ? (PLAYBACK_RATES.find(rate => rate > playback.playbackRate) ?? 1)
+                  : PLAYBACK_RATES[PLAYBACK_RATES.length - 1]
+            )
+          }
+          break
+        }
+        case ',':
+        case '.': {
+          // Frame step only while paused, like YouTube.
+          const el = videoRef.current
+          if (!el || !el.paused) break
+          e.preventDefault()
+          showControls()
+          const step = 1 / 30
+          playback.seek(Math.max(0, el.currentTime + (e.key === '.' ? step : -step)))
+          break
+        }
+        case 'c':
+        case 'C':
+          if (validatedTracks.length === 0) break
+          e.preventDefault()
+          toggleCaptions()
+          break
         case 'f':
         case 'F':
           e.preventDefault()
@@ -1068,6 +1171,17 @@ export const VideoPlayer = React.memo(function VideoPlayer({
             desktopPlayerControls.toggleInspector()
           } else {
             onToggleCinemaMode?.()
+          }
+          break
+        case 'd':
+        case 'D':
+          e.preventDefault()
+          setShowDebug(visible => !visible)
+          break
+        case 'Escape':
+          if (showDebug) {
+            e.preventDefault()
+            setShowDebug(false)
           }
           break
         default: {
@@ -1093,6 +1207,12 @@ export const VideoPlayer = React.memo(function VideoPlayer({
     toggleCaptions,
     desktopPlayerControls,
     onToggleCinemaMode,
+    onPreviousTrack,
+    onNextTrack,
+    sortedChapters,
+    validatedTracks.length,
+    showDebug,
+    videoRef,
   ])
 
   const handleTogglePlay = useCallback(() => {
@@ -1328,6 +1448,18 @@ export const VideoPlayer = React.memo(function VideoPlayer({
 
       {/* Play/Pause overlay */}
       <PlayPauseOverlay videoRef={videoRef} userInitiatedRef={userInitiatedRef} />
+
+      {showDebug && (
+        <PlayerDebugOverlay
+          video={videoRef.current}
+          engine={engine}
+          bufferedPercentage={playback.bufferedPercentage}
+          sourceUrl={videoUrl}
+          sourceCount={urls.length}
+          eventId={eventId}
+          onClose={() => setShowDebug(false)}
+        />
+      )}
 
       {/* Touch overlay for mobile */}
       {isMobile && (

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.110] - 2026-12-18
+
+### Changed
+
+- Dependencies upgraded to the latest minor and patch releases, plus Hono 5 for the web app's Node server and `@html-eslint` 0.70. `jsdom` stays on 31.2.0 because 31.3.0 breaks reading Blobs in Vitest 5.1, and `@tanstack/react-virtual` stays on 3.15.3 until 3.15.4's dependency is downloadable from npm.
+
 ## [0.2.109] - 2026-12-18
 
 ### Added

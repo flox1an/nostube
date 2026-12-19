@@ -2,7 +2,7 @@ import { EventStore } from 'applesauce-core'
 import { RelayGroup, RelayPool } from 'applesauce-relay'
 import { createEventLoaderForStore } from 'applesauce-loaders/loaders'
 import { kinds, type Filter, type NostrEvent } from 'nostr-tools'
-import { openDB, getEventsForFilters, addEvents, deleteEvent, deleteReplaceable } from 'nostr-idb'
+import { openDB, getEventsForFilters, addEvents, deleteEventsByIds } from 'nostr-idb'
 import type { NostrIDBDatabase } from 'nostr-idb/database'
 import { persistEventsToCache } from 'applesauce-core/helpers'
 import type { NostrSubscriptionMethod, NostrPublishMethod } from 'applesauce-signers'
@@ -74,18 +74,18 @@ async function applyDeletionEventsToCache(db: NostrIDBDatabase, events: NostrEve
 
   await addEvents(db, deletionEvents)
 
-  for (const deletionEvent of deletionEvents) {
-    const deletedIds = deletionEvent.tags.filter(tag => tag[0] === 'e' && tag[1]).map(tag => tag[1])
-
-    await Promise.all(deletedIds.map(id => deleteEvent(db, id)))
-
-    const deletedCoordinates = getDeleteCoordinates(deletionEvent)
-    await Promise.all(
-      deletedCoordinates.map(pointer =>
-        deleteReplaceable(db, pointer.pubkey, pointer.kind, pointer.identifier)
-      )
-    )
+  // nostr-idb stores the latest replaceable event under its coordinate. This
+  // cache never enables keepHistory, so each coordinate has just one row.
+  const targets = new Set<string>()
+  for (const deletion of deletionEvents) {
+    for (const [type, id] of deletion.tags) {
+      if (type === 'e' && id) targets.add(id)
+    }
+    for (const { kind, pubkey, identifier } of getDeleteCoordinates(deletion)) {
+      targets.add(`${kind}:${pubkey}:${identifier}`)
+    }
   }
+  if (targets.size) await deleteEventsByIds(db, [...targets])
 }
 
 async function persistEventsToLocalCache(db: NostrIDBDatabase, events: NostrEvent[]) {
@@ -454,10 +454,14 @@ export function createNostubeClient(config: NostubeClientConfig) {
     }
   ): PageLoader {
     const limit = baseFilters.limit ?? 100
-    const pageFilters = (until?: number, authors?: string[]) => {
+    const pageFilter = (until?: number, authors?: string[]) => {
       const page: Filter = { ...baseFilters, limit }
       if (until !== undefined) page.until = until
       if (authors) page.authors = authors
+      return page
+    }
+    const pageFilters = (until?: number, authors?: string[]) => {
+      const page = pageFilter(until, authors)
       return [page, ...buildDeletionFilters([page])]
     }
 
@@ -473,7 +477,7 @@ export function createNostubeClient(config: NostubeClientConfig) {
 
     if (!options?.skipCache) {
       requests.push(until =>
-        from(cacheRequest(pageFilters(until))).pipe(mergeMap(events => events))
+        from(cacheRequest([pageFilter(until)])).pipe(mergeMap(events => events))
       )
     }
     const cursors = requests.map(() => ({
@@ -526,13 +530,27 @@ export function createNostubeClient(config: NostubeClientConfig) {
     }
 
     const loader: PageLoader = () =>
-      defer(() => merge(...requests.map((_, index) => loadPage(index)))).pipe(
-        tap(event => {
-          if (event.kind === 5) void cacheEvents([event])
-        }),
-        deferDeletion,
-        filterDuplicateEvents(eventStore)
-      )
+      defer(() => {
+        // A page can carry hundreds of unrelated tombstones. Batch only the
+        // cache writes. The store still sees deletions in arrival order.
+        const pending: NostrEvent[] = []
+        const flush = () => {
+          if (!pending.length) return
+          void cacheEvents(pending.splice(0)).catch(() => {
+            if (debug) console.warn('Could not cache timeline deletions')
+          })
+        }
+        return merge(...requests.map((_, index) => loadPage(index))).pipe(
+          tap(event => {
+            if (event.kind !== 5) return
+            pending.push(event)
+            if (pending.length >= 100) flush()
+          }),
+          finalize(flush),
+          deferDeletion,
+          filterDuplicateEvents(eventStore)
+        )
+      })
     loader.exhausted = () => cursors.every(cursor => cursor.done)
     return loader
   }

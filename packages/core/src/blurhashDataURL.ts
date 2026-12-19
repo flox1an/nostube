@@ -1,12 +1,15 @@
 /// <reference types="node" />
 import { decode } from 'blurhash'
 
-export function blurHashToDataURL(hash: string | undefined): string | undefined {
+export function blurHashToDataURL(
+  hash: string | undefined,
+  size: 12 | 32 = 32
+): string | undefined {
   if (!hash) return undefined
 
   try {
-    const pixels = decode(hash, 32, 32)
-    return parsePixels(pixels, 32, 32)
+    const pixels = decode(hash, size, size)
+    return parsePixels(pixels, size, size)
   } catch (error) {
     // Blurhash strings come from untrusted remote Nostr events (imeta tags).
     // A malformed/truncated hash must not crash the render tree.

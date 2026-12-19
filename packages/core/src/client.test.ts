@@ -1,6 +1,6 @@
 import { DEFAULT_SITE_LINKS, noSitePages } from './instance-config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { delay, from, lastValueFrom, throwError, toArray } from 'rxjs'
+import { delay, from, lastValueFrom, Subject, throwError, toArray } from 'rxjs'
 import { RelayGroup } from 'applesauce-relay'
 import { finalizeEvent, verifyEvent, type Filter, type NostrEvent } from 'nostr-tools'
 import { createNostubeClient, isRelaySecureForPage, type PageLoader } from './client'
@@ -13,13 +13,7 @@ const idb = vi.hoisted(() => ({
     async () => []
   ),
   addEvents: vi.fn(async () => {}),
-  deleteEvent: vi.fn(async () => {}),
-  // Mirrors nostr-idb, which throws for kinds that are neither replaceable nor addressable.
-  deleteReplaceable: vi.fn(async (_db: unknown, _pubkey: string, kind: number, _d?: string) => {
-    const replaceable = kind === 0 || kind === 3 || (kind >= 10000 && kind < 20000)
-    if (!replaceable && !(kind >= 30000 && kind < 40000))
-      throw new Error(`Kind ${kind} is not replaceable`)
-  }),
+  deleteEventsByIds: vi.fn<(db: unknown, ids: string[]) => Promise<number>>(async () => 0),
 }))
 vi.mock('nostr-idb', () => idb)
 
@@ -299,13 +293,55 @@ describe('local cache', () => {
     await lastValueFrom(loader().pipe(toArray()))
     expect(request).not.toHaveBeenCalled()
     const [, filters] = idb.getEventsForFilters.mock.calls[0]
+    expect(filters.map(filter => filter.kinds)).toEqual([[21], [5]])
     expect(filters[0]).toEqual({ kinds: [21], authors: ['alice', 'bob'], limit: 5 })
     expect(filters.every(filter => filter.authors?.join() === 'alice,bob')).toBe(true)
   })
 
+  it('batches timeline deletions and deduplicates targets before touching IndexedDB', async () => {
+    const deletions = Array.from({ length: 40 }, (_, i) => ({
+      ...makeEvent('del-' + i, 100, 5),
+      tags: [
+        ['e', 'target-' + i],
+        ['e', 'shared'],
+      ],
+    }))
+    vi.spyOn(client.relayPool, 'request').mockReturnValue(from(deletions))
+    idb.addEvents.mockClear()
+    idb.deleteEventsByIds.mockClear()
+    const loader = client.getTimelineLoader('batch', { kinds: [21] }, ['wss://r1'], {
+      skipCache: true,
+    })
+    await loadPage(loader)
+    await vi.waitFor(() => expect(idb.deleteEventsByIds).toHaveBeenCalledTimes(1))
+    expect(idb.addEvents).toHaveBeenCalledTimes(1)
+    expect(idb.addEvents).toHaveBeenCalledWith(expect.anything(), deletions)
+    expect(idb.deleteEventsByIds).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.arrayContaining(['shared', 'target-39'])
+    )
+    expect(idb.deleteEventsByIds.mock.calls[0][1]).toHaveLength(41)
+  })
+
+  it('flushes pending tombstones when a timeline is closed before EOSE', async () => {
+    const source = new Subject<NostrEvent>()
+    vi.spyOn(client.relayPool, 'request').mockReturnValue(source)
+    idb.addEvents.mockClear()
+    const loader = client.getTimelineLoader('cancel', { kinds: [21] }, ['wss://r1'], {
+      skipCache: true,
+    })
+    const subscription = loader().subscribe()
+    const deletion = { ...makeEvent('cancelled-delete', 100, 5), tags: [['e', 'cancelled-target']] }
+    source.next(deletion)
+    subscription.unsubscribe()
+    await vi.waitFor(() =>
+      expect(idb.addEvents).toHaveBeenCalledWith(expect.anything(), [deletion])
+    )
+  })
+
   it('deletes valid targets and skips a coordinates that cannot be replaceable', async () => {
     const author = 'a'.repeat(64)
-    idb.deleteReplaceable.mockClear()
+    idb.deleteEventsByIds.mockClear()
     const deletion = {
       ...makeEvent('deletion', 100, 5, author),
       tags: [
@@ -319,12 +355,10 @@ describe('local cache', () => {
 
     await expect(client.cacheEvents([deletion])).resolves.toBeUndefined()
     expect(idb.addEvents).toHaveBeenCalledWith(expect.anything(), [deletion])
-    expect(idb.deleteEvent).toHaveBeenCalledWith(expect.anything(), 'video-id')
-    expect(
-      idb.deleteReplaceable.mock.calls.map(([, pubkey, kind, d]) => [pubkey, kind, d])
-    ).toEqual([
-      [author, 34235, 'my-video'],
-      [author, 10002, ''],
+    expect(idb.deleteEventsByIds).toHaveBeenCalledWith(expect.anything(), [
+      'video-id',
+      `34235:${author}:my-video`,
+      `10002:${author}:`,
     ])
   })
 })

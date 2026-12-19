@@ -47,9 +47,12 @@ describe('VideoCard blurhash', () => {
           <VideoCard video={video} format={format} hideAuthor />
         </MemoryRouter>
       )
-      const placeholder = () => container.querySelector(`img[src="${blurHashToDataURL(hash)}"]`)
+      const expected = blurHashToDataURL(hash, 12)
+      const placeholder = () => container.querySelector(`img[src="${expected}"]`)
       const thumbnail = screen.getByAltText(video.title)
       expect(placeholder()).toBeInTheDocument()
+      // Bound synchronous decoding and PNG encoding work per virtualized card.
+      expect(expected?.length).toBeLessThan(1024)
       expect(thumbnail).toHaveClass('opacity-0')
 
       fireEvent.load(thumbnail)

@@ -122,7 +122,8 @@ export const VideoCard = React.memo(function VideoCard({
     const blurhash =
       video.thumbnailVariants?.find(variant => variant.blurhash)?.blurhash ??
       video.videoVariants?.find(variant => variant.blurhash)?.blurhash
-    return blurHashToDataURL(blurhash)
+    // Decode only 144 pixels per card on the scroll path. CSS scales the placeholder.
+    return blurHashToDataURL(blurhash, 12)
   }, [video.thumbnailVariants, video.videoVariants])
 
   // Determine video type for URL building

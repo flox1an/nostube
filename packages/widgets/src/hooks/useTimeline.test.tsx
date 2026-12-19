@@ -189,6 +189,36 @@ describe('useTimeline', () => {
     expect(result.current.hasMore).toBe(hasMore)
   })
 
+  it('keeps late relays subscribed across pages and releases them on unmount', async () => {
+    const pageReady$ = new Subject<void>()
+    const first = new Subject<NostrEvent>()
+    const second = new Subject<NostrEvent>()
+    const request = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second)
+    const timeline = Object.assign(request, { pageReady$ })
+    const loader = () => timeline
+    const filters = { kinds: [34236] }
+    mocks.timeline.mockReturnValue(new Subject<NostrEvent[]>())
+    const { result, unmount } = renderTimeline(() => useTimeline(filters, { loader }))
+    await flushQueuedInitialLoad()
+    act(() => {
+      first.next(makeEvent())
+      result.current.loadMore()
+    })
+    expect(request).toHaveBeenCalledTimes(1)
+    act(() => pageReady$.next())
+    await waitFor(() => expect(result.current.subscriptionActive).toBe(false))
+    act(() => result.current.prefetchMore())
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(first.observed).toBe(true)
+    expect(second.observed).toBe(true)
+    act(() => first.next(makeEvent({ id: 'late' })))
+    expect(result.current.isPrefetching).toBe(true)
+    unmount()
+    expect(first.observed).toBe(false)
+    expect(second.observed).toBe(false)
+    expect(pageReady$.observed).toBe(false)
+  })
+
   it('keeps loading while the subscription is open and no event has reached the store yet', async () => {
     const subject = new Subject<NostrEvent>()
     mocks.timeline.mockReturnValue(new Subject<NostrEvent[]>())

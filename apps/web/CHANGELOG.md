@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.111] - 2026-12-19
+
+### Fixed
+
+- Home and Shorts can now load more videos from faster relays while slower relays finish their previous requests. Late results still appear in the feed.
+
+### Changed
+
+- Video cards use smaller BlurHash placeholders to reduce work while scrolling. Thumbnail resolution is unchanged.
+- The local event cache batches deletion requests and avoids duplicate lookups.
+
 ## [0.2.110] - 2026-12-18
 
 ### Changed

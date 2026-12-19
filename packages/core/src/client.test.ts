@@ -104,6 +104,63 @@ describe('getTimelineLoader', () => {
     expect(await loadPage(loader)).toEqual([])
   })
 
+  it('lets a fast relay page again while a late relay is still delivering its first page', () => {
+    const fast = new Subject<NostrEvent>()
+    const slow = new Subject<NostrEvent>()
+    const second = new Subject<NostrEvent>()
+    const request = vi
+      .spyOn(relayPool, 'request')
+      .mockReturnValueOnce(fast)
+      .mockReturnValueOnce(slow)
+      .mockReturnValueOnce(second)
+    const loader = getTimelineLoader('independent', { kinds: [21] }, ['wss://fast', 'wss://slow'], {
+      skipCache: true,
+      independentRelays: true,
+    })
+    const ready = vi.fn()
+    const progress = loader.pageReady$?.subscribe(ready)
+    const events: string[] = []
+    const collect = (event: NostrEvent) => events.push(event.id)
+    loader().subscribe(collect)
+    fast.next(makeEvent('first-fast', 90))
+    expect(ready).not.toHaveBeenCalled()
+    fast.complete()
+    expect(ready).toHaveBeenCalledOnce()
+    loader().subscribe(collect)
+    expect(request).toHaveBeenCalledTimes(3)
+    expect(request.mock.calls[2][0]).toEqual(['wss://fast'])
+    expect(request.mock.calls[2][1]).toEqual(
+      expect.arrayContaining([expect.objectContaining({ until: 89 })])
+    )
+    second.complete()
+    expect(loader.exhausted?.()).toBe(false)
+    expect(ready).toHaveBeenCalledOnce()
+    slow.next(makeEvent('late', 30))
+    slow.complete()
+    expect(events).toEqual(['first-fast', 'late'])
+    expect(ready).toHaveBeenCalledTimes(2)
+    progress?.unsubscribe()
+  })
+
+  it('waits for the last relay before declaring exhaustion when the cache and other relay are empty', async () => {
+    const slow = new Subject<NostrEvent>()
+    vi.spyOn(relayPool, 'request').mockReturnValueOnce(from([])).mockReturnValueOnce(slow)
+    const loader = getTimelineLoader('empty', { kinds: [21] }, ['wss://fast', 'wss://slow'], {
+      independentRelays: true,
+    })
+    const ready = vi.fn()
+    const progress = loader.pageReady$?.subscribe(ready)
+    const page = loadPage(loader)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(ready).not.toHaveBeenCalled()
+    expect(loader.exhausted?.()).toBe(false)
+    slow.complete()
+    expect(await page).toEqual([])
+    expect(ready).toHaveBeenCalledOnce()
+    expect(loader.exhausted?.()).toBe(true)
+    progress?.unsubscribe()
+  })
+
   it('completes the page when a relay errors or ignores until, without looping on it', async () => {
     mockRelays({
       'wss://ok': [makeEvent('ok-1', 40)],

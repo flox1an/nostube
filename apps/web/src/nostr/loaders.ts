@@ -24,7 +24,7 @@ export const videoTypeLoader = (
     `k21:type:${type}`,
     { kinds: getKindsForType(type), limit: 100 },
     relays,
-    options
+    options?.skipCache ? options : { ...options, independentRelays: true }
   )
   return () => loader
 }

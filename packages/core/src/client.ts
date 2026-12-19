@@ -8,6 +8,7 @@ import { persistEventsToCache } from 'applesauce-core/helpers'
 import type { NostrSubscriptionMethod, NostrPublishMethod } from 'applesauce-signers'
 import {
   Observable,
+  Subject,
   merge,
   EMPTY,
   filter,
@@ -149,7 +150,11 @@ function withIdleTimeout<T>(source: Observable<T>, message: string, debug: boole
  * Loads the next page on each call; the observable completes when the page is done. `exhausted`
  * is true once no source has an older page left (only a loader made by the client sets it).
  */
-export type PageLoader = (() => Observable<NostrEvent>) & { exhausted?: () => boolean }
+export type PageLoader = (() => Observable<NostrEvent>) & {
+  exhausted?: () => boolean
+  /** A relay can page again or all sources are exhausted. Earlier streams stay subscribed. */
+  pageReady$?: Observable<void>
+}
 
 /**
  * ws:// off loopback from an https page makes Chrome show the page as "Not Secure": it allows
@@ -449,6 +454,7 @@ export function createNostubeClient(config: NostubeClientConfig) {
     relays: string[] = defaultRelays,
     options?: {
       skipCache?: boolean
+      independentRelays?: boolean
       endOnShortPage?: boolean
       relayAuthors?: Record<string, string[]>
     }
@@ -475,6 +481,8 @@ export function createNostubeClient(config: NostubeClientConfig) {
         : []
     })
 
+    const relayCount = requests.length
+    const pageReady = options?.independentRelays && relayCount > 1 ? new Subject<void>() : undefined
     if (!options?.skipCache) {
       requests.push(until =>
         from(cacheRequest([pageFilter(until)])).pipe(mergeMap(events => events))
@@ -524,7 +532,13 @@ export function createNostubeClient(config: NostubeClientConfig) {
           } else if (answered) {
             cursor.done = true
           }
-          // Unsubscribed before any event: keep the cursor and retry next page.
+          // Cache completion alone must not trigger more work while relays are busy.
+          // An empty fast source cannot declare the whole feed exhausted.
+          if (pageReady && (answered || cursor.done)) {
+            const relayReady = index < relayCount && !cursor.done
+            const relaysDone = cursors.slice(0, relayCount).every(source => source.done)
+            if (relayReady || (relaysDone && !cursors[relayCount]?.loading)) pageReady.next()
+          }
         })
       )
     }
@@ -551,6 +565,7 @@ export function createNostubeClient(config: NostubeClientConfig) {
           filterDuplicateEvents(eventStore)
         )
       })
+    if (pageReady) loader.pageReady$ = pageReady.asObservable()
     loader.exhausted = () => cursors.every(cursor => cursor.done)
     return loader
   }

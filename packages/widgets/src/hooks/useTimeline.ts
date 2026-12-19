@@ -7,7 +7,7 @@ import { useTimelineContext } from '../timeline'
 import { use$, useEventStore } from 'applesauce-react/hooks'
 import { type Filter, type NostrEvent } from 'nostr-tools'
 import { insertEventIntoDescendingList } from 'nostr-tools/utils'
-import { auditTime, of } from 'rxjs'
+import { auditTime, delay, of, Subscription, take } from 'rxjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 export type TimelinePhase =
@@ -115,7 +115,7 @@ export function useTimeline(
   const [exhausted, setExhausted] = useState(false)
   const [subscriptionActive, setSubscriptionActive] = useState(false)
 
-  const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null)
+  const subscriptionRef = useRef<Subscription | null>(null)
   const safetyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const firstUsefulTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -183,7 +183,9 @@ export function useTimeline(
       }
 
       isFirstLoadRef.current = false
-      subscriptionRef.current?.unsubscribe()
+      const timelineLoader = loader()
+      const pageReady = !directMode && filters ? timelineLoader.pageReady$ : undefined
+      if (!pageReady) subscriptionRef.current?.unsubscribe()
       clearTimers()
 
       inFlightRef.current = true
@@ -219,6 +221,35 @@ export function useTimeline(
         setPhase(nextPhase)
       }
 
+      if (pageReady) {
+        // The client inserts events into the store and times out each relay independently.
+        // Keep slow subscriptions alive across scroll requests, until reset or unmount.
+        const group = subscriptionRef.current
+        const pages = group && !group.closed ? group : new Subscription()
+        subscriptionRef.current = pages
+        // Allow the audited store stream and the intersection observer to catch up
+        // before a still-visible sentinel can request another page.
+        pages.add(
+          pageReady.pipe(take(1), delay(150)).subscribe(() => {
+            if (timelineLoader.exhausted?.()) setExhausted(true)
+            finish('ready')
+          })
+        )
+        pages.add(
+          timelineLoader().subscribe({
+            next: () => {
+              if (!settled) setReadyVisible()
+            },
+            error: () => {
+              if (settled) return
+              pages.unsubscribe()
+              finish('error')
+            },
+          })
+        )
+        return
+      }
+
       const scheduleSettle = () => {
         if (settleTimeoutRef.current) {
           clearTimeout(settleTimeoutRef.current)
@@ -245,8 +276,6 @@ export function useTimeline(
       }
 
       // Each call loads the next page; every relay continues from its own cursor.
-      const timelineLoader = loader()
-
       subscriptionRef.current = timelineLoader().subscribe({
         next: event => {
           if (!receivedAnyEvents && safetyTimeoutRef.current) {

@@ -1,3 +1,4 @@
+import { buildReactionTags } from '@nostube/core/reactions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ThumbsUp } from 'lucide-react'
@@ -26,17 +27,6 @@ function lastTag(event: NostrEvent, name: string): string | undefined {
     if (event.tags[i][0] === name) return event.tags[i][1]
   }
   return undefined
-}
-
-/** NIP-25 tags of a like: the exact address of an addressable video plus its event id. */
-function buildLikeTags(video: LikeTarget): string[][] {
-  const address = videoAddress(video)
-  return [
-    ...(address ? [['a', address]] : []),
-    ['e', video.id],
-    ['p', video.pubkey],
-    ['k', String(video.kind)],
-  ]
 }
 
 /**
@@ -124,7 +114,11 @@ export function SiteLikes({ video, relays }: { video: VideoEvent; relays: string
       await signAndPublish({
         key: likeKey,
         sign: () =>
-          signDraft(visitor.signer, { kind: 7, content: '+', tags: buildLikeTags(video) }),
+          signDraft(visitor.signer, {
+            kind: 7,
+            content: '+',
+            tags: buildReactionTags(video, eventStore.getEvent(video.id)),
+          }),
         pool,
         relays,
         label: t('site.reactions.liking'),

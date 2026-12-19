@@ -1,3 +1,4 @@
+import { buildReactionTags } from '@nostube/core/reactions'
 import { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -58,9 +59,6 @@ export const CommentReactions = memo(function CommentReactions({
   const longPressTimer = useRef<number | null>(null)
   const isLongPress = useRef(false)
 
-  // Get the event from the store for seenRelays
-  const storedEvent = useMemo(() => eventStore.getEvent(eventId), [eventStore, eventId])
-
   // Use unified event stats hook (cached + background fetch)
   const { totalSats, upvoteCount, downvoteCount, reactions } = useEventStats({
     eventId,
@@ -104,17 +102,14 @@ export const CommentReactions = memo(function CommentReactions({
     if (hasReacted) return
 
     try {
+      const storedEvent = eventStore.getEvent(eventId)
       const relays = await interactionRelays(authorPubkey, storedEvent)
       const signedEvent = await publish({
         event: {
           kind: 7,
           created_at: nowInSecs(),
           content: '+',
-          tags: [
-            ['e', eventId],
-            ['p', authorPubkey],
-            ['k', `${kind}`],
-          ],
+          tags: buildReactionTags({ id: eventId, pubkey: authorPubkey, kind }, storedEvent),
         },
         relays,
       })
@@ -123,17 +118,7 @@ export const CommentReactions = memo(function CommentReactions({
     } catch (error) {
       console.error('Failed to publish upvote:', error)
     }
-  }, [
-    user,
-    hasReacted,
-    publish,
-    eventId,
-    authorPubkey,
-    kind,
-    interactionRelays,
-    storedEvent,
-    eventStore,
-  ])
+  }, [user, hasReacted, publish, eventId, authorPubkey, kind, interactionRelays, eventStore])
 
   const handleDownvote = useCallback(async () => {
     if (!user) {
@@ -143,17 +128,14 @@ export const CommentReactions = memo(function CommentReactions({
     if (hasReacted) return
 
     try {
+      const storedEvent = eventStore.getEvent(eventId)
       const relays = await interactionRelays(authorPubkey, storedEvent)
       const signedEvent = await publish({
         event: {
           kind: 7,
           created_at: nowInSecs(),
           content: '-',
-          tags: [
-            ['e', eventId],
-            ['p', authorPubkey],
-            ['k', `${kind}`],
-          ],
+          tags: buildReactionTags({ id: eventId, pubkey: authorPubkey, kind }, storedEvent),
         },
         relays,
       })
@@ -162,17 +144,7 @@ export const CommentReactions = memo(function CommentReactions({
     } catch (error) {
       console.error('Failed to publish downvote:', error)
     }
-  }, [
-    user,
-    hasReacted,
-    publish,
-    eventId,
-    authorPubkey,
-    kind,
-    interactionRelays,
-    storedEvent,
-    eventStore,
-  ])
+  }, [user, hasReacted, publish, eventId, authorPubkey, kind, interactionRelays, eventStore])
 
   const handleQuickZap = useCallback(async () => {
     if (isLongPress.current) return

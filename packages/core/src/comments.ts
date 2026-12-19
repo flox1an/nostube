@@ -203,32 +203,26 @@ export function buildCommentFilters(target: CommentTarget, olderVideoIds: string
   return baseFilters
 }
 
-/**
- * Tags of a top-level comment: root scope and parent are the video itself (NIP-22). Regular
- * event roots use E/e with the event id, addressable ones A/a with the coordinate plus the
- * current id as compatibility e reference.
- */
-export function buildTopLevelCommentTags(target: CommentTarget, relayHint: string): string[][] {
-  const videoAddress = videoAddressOf(target)
-  const kind = String(target.videoKind ?? 34235)
-
-  if (videoAddress) {
-    return [
-      ['A', videoAddress, relayHint],
-      ['K', kind],
-      ['P', target.authorPubkey, relayHint],
-      ['a', videoAddress, relayHint],
-      ['e', target.videoId, relayHint],
-      ['k', kind],
-      ['p', target.authorPubkey, relayHint],
-    ]
-  }
+// Keep the stable address across video edits and include the current event ID
+// for relays that require E even on addressable videos.
+function buildVideoRootTags(target: CommentTarget, relayHint: string): string[][] {
+  const address = videoAddressOf(target)
   return [
+    ...(address ? [['A', address, relayHint]] : []),
     ['E', target.videoId, relayHint, target.authorPubkey],
-    ['K', kind],
+    ['K', String(target.videoKind ?? 34235)],
     ['P', target.authorPubkey, relayHint],
+  ]
+}
+
+/** The video is both root and parent of a top-level NIP-22 comment. */
+export function buildTopLevelCommentTags(target: CommentTarget, relayHint: string): string[][] {
+  const address = videoAddressOf(target)
+  return [
+    ...buildVideoRootTags(target, relayHint),
+    ...(address ? [['a', address, relayHint]] : []),
     ['e', target.videoId, relayHint, target.authorPubkey],
-    ['k', kind],
+    ['k', String(target.videoKind ?? 34235)],
     ['p', target.authorPubkey, relayHint],
   ]
 }
@@ -242,21 +236,8 @@ export function buildCommentReplyTags(
   parent: { id: string; pubkey: string },
   relayHint: string
 ): string[][] {
-  const videoAddress = videoAddressOf(target)
-  const rootTags = videoAddress
-    ? [
-        ['A', videoAddress, relayHint],
-        ['K', String(target.videoKind)],
-        ['P', target.authorPubkey, relayHint],
-      ]
-    : [
-        ['E', target.videoId, relayHint, target.authorPubkey],
-        ['K', String(target.videoKind ?? 34235)],
-        ['P', target.authorPubkey, relayHint],
-      ]
-
   return [
-    ...rootTags,
+    ...buildVideoRootTags(target, relayHint),
     ['e', parent.id, relayHint, parent.pubkey],
     ['k', '1111'],
     ['p', parent.pubkey, relayHint],

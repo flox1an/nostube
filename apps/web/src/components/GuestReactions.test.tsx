@@ -1,3 +1,4 @@
+import { addSeenRelay } from 'applesauce-core/helpers/relays'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -13,6 +14,8 @@ const state = vi.hoisted(() => ({
   zap: vi.fn().mockResolvedValue(true),
   generateInvoice: vi.fn(),
   add: vi.fn(),
+  getEvent: vi.fn(),
+  interactionRelays: vi.fn().mockResolvedValue([]),
 }))
 
 // The hoisted mock must load the real state helper after Vitest installs module mocks.
@@ -26,10 +29,10 @@ vi.mock('@/hooks', async () => ({
   useUserReactionStatus: () => ({ hasUpvoted: false, hasDownvoted: false }),
   useProfile: () => ({}),
 }))
-vi.mock('@/hooks/useUserRelays', () => ({ useInteractionRelays: () => async () => [] }))
+vi.mock('@/hooks/useUserRelays', () => ({ useInteractionRelays: () => state.interactionRelays }))
 vi.mock('@/hooks/useEventStats', () => ({ isUpvoteReaction: () => false }))
 vi.mock('applesauce-react/hooks', () => ({
-  useEventStore: () => ({ getEvent: () => undefined, add: state.add }),
+  useEventStore: () => ({ getEvent: state.getEvent, add: state.add }),
 }))
 vi.mock('@/hooks/useZap', () => ({
   useZap: () => ({
@@ -71,6 +74,33 @@ describe('guest reaction onboarding', () => {
   beforeEach(() => {
     state.user = undefined
     vi.clearAllMocks()
+  })
+
+  it('uses the exact short and its seen relay when voting', async () => {
+    state.user = { pubkey: 'viewer' }
+    const short = {
+      id: 'video',
+      kind: 34236,
+      pubkey: 'creator',
+      tags: [['d', 'clip']],
+      content: '',
+      created_at: 1,
+      sig: '',
+    }
+    const relay = 'wss://shorts.example'
+    addSeenRelay(short, relay)
+    render(wrap(<VideoReactionButtons {...props} kind={34236} identifier="clip" />))
+    state.getEvent.mockReturnValueOnce(short)
+    fireEvent.click(screen.getByRole('button', { name: 'Upvote, 0 reactions' }))
+    await waitFor(() => expect(state.publish).toHaveBeenCalled())
+    expect(state.getEvent).toHaveBeenCalledWith(short.id)
+    expect(state.interactionRelays).toHaveBeenCalledWith(short.pubkey, short)
+    expect(state.publish.mock.calls[0][0].event.tags).toEqual([
+      ['a', '34236:creator:clip', relay, 'creator'],
+      ['e', short.id, relay, 'creator'],
+      ['p', 'creator', relay],
+      ['k', '34236'],
+    ])
   })
 
   it('requires another deliberate upvote after signing in', async () => {

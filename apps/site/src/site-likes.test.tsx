@@ -182,8 +182,8 @@ describe('SiteLikes', () => {
     expect(verifyEvent(like)).toBe(true)
     expect(like.tags).toEqual(
       expect.arrayContaining([
-        ['a', address],
-        ['e', video.id],
+        ['a', address, '', creator],
+        ['e', video.id, '', creator],
         ['p', creator],
         ['k', '34235'],
       ])

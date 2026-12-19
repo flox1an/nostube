@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { buildReactionTags } from '@nostube/core/reactions'
 import { useTranslation } from 'react-i18next'
 import {
   useCurrentUser,
@@ -64,17 +64,6 @@ export function useVideoReactions({
     if (totalReactions > 0) reactionsDialog.openDialog()
   }
 
-  // Video event from the store, for its seen relays.
-  const videoEvent = useMemo(() => {
-    if (kind === 34235 || kind === 34236) return eventStore.getReplaceable(kind, authorPubkey)
-    return eventStore.getEvent(eventId)
-  }, [eventStore, eventId, kind, authorPubkey])
-
-  const videoAddress =
-    (kind === 34235 || kind === 34236) && identifier
-      ? `${kind}:${authorPubkey}:${identifier}`
-      : null
-
   const react = async (content: '+' | '-') => {
     if (!user) {
       authDialog.openWith(content === '+' ? 'upvote' : 'downvote')
@@ -82,19 +71,11 @@ export function useVideoReactions({
     }
     if (hasReacted) return
 
-    // Addressable events carry the address plus the event id for backwards compatibility.
-    const tags: string[][] = videoAddress
-      ? [
-          ['a', videoAddress],
-          ['p', authorPubkey],
-          ['k', `${kind}`],
-          ['e', eventId],
-        ]
-      : [
-          ['e', eventId],
-          ['p', authorPubkey],
-          ['k', `${kind}`],
-        ]
+    const videoEvent = eventStore.getEvent(eventId)
+    const tags = buildReactionTags(
+      { id: eventId, pubkey: authorPubkey, kind, identifier },
+      videoEvent
+    )
 
     try {
       const signedEvent = await publish({

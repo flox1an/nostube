@@ -1,3 +1,4 @@
+import { isAddressableKind } from '@nostube/core/video-event'
 import type { EventTemplate } from 'nostr-tools'
 
 export const VIDEO_VIEW_EVENT_KIND = 22236
@@ -69,7 +70,9 @@ export function buildVideoViewEvent({
   const relay = relayHint ?? ''
   const tags: string[][] = []
 
-  tags.push(['a', `${videoKind}:${videoPubkey}:${videoIdentifier ?? videoId}`, relay])
+  if (isAddressableKind(videoKind) && videoIdentifier !== undefined) {
+    tags.push(['a', `${videoKind}:${videoPubkey}:${videoIdentifier}`, relay])
+  }
 
   tags.push(['e', videoId, relay])
 

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.112] - 2026-12-19
+
+### Fixed
+
+- Comments and replies on addressable videos and Shorts now include the root event ID alongside the stable video address for relays that require both.
+- Likes and dislikes now look up the exact video when choosing relays. Reactions to videos and comments include relay hints when available.
+- View events no longer include a made-up video address when the video has no address or its identifier is unknown.
+
 ## [0.2.111] - 2026-12-19
 
 ### Fixed

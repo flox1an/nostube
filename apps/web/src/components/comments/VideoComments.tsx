@@ -248,8 +248,6 @@ export function VideoComments({
     // Get a relay hint (use first video event relay or first write relay)
     const relayHint = videoEventRelays[0] || writeRelays[0] || readRelays[0] || ''
 
-    // NIP-22: Top-level comment on a video event. Addressable events use A/a tags with the
-    // address, regular events E/e tags with the event ID.
     const tags = [
       ...buildTopLevelCommentTags({ videoId, authorPubkey, videoKind, identifier }, relayHint),
       ['client', 'nostube'],
@@ -318,7 +316,6 @@ export function VideoComments({
       ]
     } else {
       // NIP-22: Reply to a kind 1111 comment
-      // Root scope uses A tag for addressable events, E tag for regular events
       replyKind = 1111
       tags = [
         ...buildCommentReplyTags(

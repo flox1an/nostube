@@ -62,6 +62,7 @@ export interface BlobActivity {
 }
 
 export interface BlobActivityOptions {
+  uploadDraftId?: string
   phase?: PublicationActivity['phase']
   cancel?: () => void
   /**
@@ -82,9 +83,9 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function trackBlobActivity(
   label: string,
   signer: Signer,
-  { phase = 'preparing', cancel, onMirrorRetry }: BlobActivityOptions = {}
+  { phase = 'preparing', cancel, onMirrorRetry, uploadDraftId }: BlobActivityOptions = {}
 ): BlobActivity {
-  const id = beginPublication({ label, phase, lifetime: 'browser', cancel })
+  const id = beginPublication({ label, phase, lifetime: 'browser', cancel, uploadDraftId })
   let last: ActivityPatch = { phase, cancel }
   let lastBytesAt = 0
   const servers = new Map<string, ServerState>()

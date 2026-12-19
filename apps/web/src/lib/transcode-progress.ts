@@ -1,3 +1,29 @@
+import type { BrowserTranscodeVariantState } from '@/types/upload-draft'
+
+// MP4 files are encoded sequentially. HLS reports one shared conversion for all renditions.
+export function updateVariantProgress(
+  variants: BrowserTranscodeVariantState[],
+  index: number,
+  progress: number,
+  hls: boolean
+): BrowserTranscodeVariantState[] {
+  return variants.map((variant, i) => {
+    if (variant.status === 'error' || (!hls && i > index)) return variant
+    if ((!hls && i < index) || progress === 1) return { ...variant, status: 'done', progress: 1 }
+    return { ...variant, status: 'active', progress }
+  })
+}
+
+export function transcodeFraction(variants: BrowserTranscodeVariantState[]) {
+  if (!variants.length) return 0
+  return (
+    variants.reduce(
+      (sum, v) => sum + (v.status === 'active' ? v.progress : v.status === 'pending' ? 0 : 1),
+      0
+    ) / variants.length
+  )
+}
+
 /**
  * Estimates remaining seconds for a transcode/upload operation.
  * Returns undefined when the estimate is unreliable (too early, too close to done,

@@ -10,6 +10,7 @@ import {
 } from '@nostube/widgets/components/collapsible'
 import { Progress } from '@nostube/widgets/components/progress'
 import { ToggleGroup, ToggleGroupItem } from '@nostube/widgets/components/toggle-group'
+import { useLocalStorage } from '@/hooks/useLocalStorage'
 import { useVideoTranscode } from '@/hooks/useVideoTranscode'
 import type { TranscodeSourceMeta } from '@nostube/core/video-transcode'
 import { formatDuration } from '@nostube/core/formatDuration'
@@ -29,7 +30,7 @@ import { TranscodeVariantPicker } from '@/components/video-upload/TranscodeVaria
 import type { BrowserTranscodeState } from '@/types/upload-draft'
 import { HlsSegmentGrid } from '@/components/hls-segment-grid'
 import { ChevronDown, ChevronUp, Layers, Loader2, Upload, X, Zap } from 'lucide-react'
-import { estimateRemainingSeconds } from '@/lib/transcode-progress'
+import { estimateRemainingSeconds, transcodeFraction } from '@/lib/transcode-progress'
 
 interface BrowserTranscodeStepProps {
   file: File | null
@@ -46,6 +47,7 @@ interface BrowserTranscodeStepProps {
   onSkip: () => void
   /** Pro mode: the advanced video settings start open. */
   pro?: boolean
+  manual?: boolean
 }
 
 export interface BrowserTranscodeStepHandle {
@@ -59,6 +61,13 @@ interface BrowserTranscodePrimaryActionState {
 }
 
 type BrowserOutputFormat = 'upload-only' | 'mp4' | 'hls'
+
+interface TranscodePreferences {
+  format: BrowserOutputFormat
+  heights: number[]
+  keepOriginal: boolean
+  quality: BrowserTranscodeQualityPreset
+}
 
 const QUALITY_PRESET_LABELS: Record<BrowserTranscodeQualityPreset, string> = {
   compact: 'Compact',
@@ -114,22 +123,36 @@ export const BrowserTranscodeStep = forwardRef<
     onComplete,
     onSkip,
     pro = false,
+    manual = false,
   },
   ref
 ) {
   const { t } = useTranslation()
 
-  // Format + resolution state — local to this component
-  const [outputFormat, setOutputFormat] = useState<BrowserOutputFormat>('mp4')
+  const [preferences, savePreferences] = useLocalStorage<TranscodePreferences | null>(
+    'nostube_transcode_preferences',
+    null
+  )
+  // Snapshot the initial selection so changes in another tab cannot change this job.
+  const [saved] = useState(() =>
+    manual && Array.isArray(preferences?.heights) ? preferences : null
+  )
+  const [remember, setRemember] = useState(true)
+  const [outputFormat, setOutputFormat] = useState<BrowserOutputFormat>(saved?.format ?? 'mp4')
   const [selectedHeights, setSelectedHeights] = useState<number[] | null>(null)
-  const [keepOriginal, setKeepOriginal] = useState(false)
-  const [includeSourceVariant, setIncludeSourceVariant] = useState(true)
-  const [qualityPreset, setQualityPreset] = useState<BrowserTranscodeQualityPreset>('balanced')
-  // Advanced settings (format/resolution/quality/original) start collapsed —
-  // the recommended defaults above are enough to proceed without opening them.
+  const [keepOriginal, setKeepOriginal] = useState(saved?.keepOriginal ?? false)
+  const [qualityPreset, setQualityPreset] = useState<BrowserTranscodeQualityPreset>(
+    saved?.quality ?? 'balanced'
+  )
   const [advancedOpen, setAdvancedOpen] = useState(pro)
-  // Switching Pro mode while the settings are visible opens or closes them along.
   useEffect(() => setAdvancedOpen(pro), [pro])
+  const qualityLabel = useCallback(
+    (quality: BrowserTranscodeQualityPreset) =>
+      t('upload.browserTranscode.quality.' + quality, {
+        defaultValue: QUALITY_PRESET_LABELS[quality],
+      }),
+    [t]
+  )
 
   const {
     status,
@@ -145,8 +168,13 @@ export const BrowserTranscodeStep = forwardRef<
 
   const defaultSelectedHeights = useMemo(() => {
     if (status !== 'waiting' || !sourceMeta || availableResolutionOptions.length === 0) return []
+    const matching = saved?.heights.filter(height =>
+      availableResolutionOptions.some(option => option.height === height)
+    )
+    if (matching?.length || (saved?.heights.length === 0 && saved.keepOriginal))
+      return matching ?? []
     return defaultSelectedTargetHeights(sourceMeta, availableResolutionOptions)
-  }, [availableResolutionOptions, sourceMeta, status])
+  }, [availableResolutionOptions, sourceMeta, status, saved])
 
   const effectiveSelectedHeights = selectedHeights ?? defaultSelectedHeights
   const supportsHevc = availableResolutionOptions.some(option => option.suggestedCodec === 'hevc')
@@ -175,12 +203,7 @@ export const BrowserTranscodeStep = forwardRef<
     if (backgroundState.status !== 'transcoding') return undefined
     if (backgroundState.variants.length === 0) return undefined
 
-    const totalProgress = backgroundState.variants.reduce((sum, variant) => {
-      if (variant.status === 'done') return sum + 1
-      if (variant.status === 'active') return sum + variant.progress
-      return sum
-    }, 0)
-    const avgProgress = totalProgress / backgroundState.variants.length
+    const avgProgress = transcodeFraction(backgroundState.variants)
 
     return estimateRemainingSeconds(
       avgProgress,
@@ -192,14 +215,6 @@ export const BrowserTranscodeStep = forwardRef<
     if (!file || !supported || backgroundState?.status) return
     void analyze(file)
   }, [analyze, backgroundState?.status, file, supported])
-
-  useEffect(() => {
-    if (outputFormat !== 'hls') {
-      setIncludeSourceVariant(false)
-      return
-    }
-    setIncludeSourceVariant(hasOriginalHlsVariant)
-  }, [hasOriginalHlsVariant, outputFormat])
 
   const setHeightSelection = useCallback(
     (height: number, checked: boolean) => {
@@ -218,10 +233,8 @@ export const BrowserTranscodeStep = forwardRef<
   const computeVariants = useCallback((): BrowserTranscodeVariant[] => {
     if (outputFormat === 'upload-only') return []
 
-    const selected = availableResolutionOptions.filter(
-      r =>
-        effectiveSelectedHeights.includes(r.height) &&
-        (!hasOriginalHlsVariant || includeSourceVariant || r.height !== sourceShortSide)
+    const selected = availableResolutionOptions.filter(r =>
+      effectiveSelectedHeights.includes(r.height)
     )
     // Apply codec policy for both MP4 and HLS: HEVC for higher resolutions, H.264 for lowest
     const selectedWithCodecs = assignMp4ResolutionCodecs(selected, supportsHevc)
@@ -248,12 +261,9 @@ export const BrowserTranscodeStep = forwardRef<
   }, [
     availableResolutionOptions,
     effectiveSelectedHeights,
-    hasOriginalHlsVariant,
-    includeSourceVariant,
     outputFormat,
     qualityPreset,
     sourceMeta,
-    sourceShortSide,
     supportsHevc,
   ])
   const estimatedOutputSizeMB = useMemo(() => {
@@ -270,21 +280,7 @@ export const BrowserTranscodeStep = forwardRef<
     return transcodedEstimate + (includeOriginal ? sourceMeta.sizeMB : 0)
   }, [computeVariants, keepOriginal, outputFormat, sourceMeta, status])
 
-  const estimateLabel = useMemo(() => {
-    if (outputFormat === 'upload-only') return 'source file'
-    if (outputFormat === 'hls') return 'total for selected variants'
-    return keepOriginal ? 'total' : ''
-  }, [keepOriginal, outputFormat])
-
-  const outputFormatDescription = useMemo(() => {
-    if (outputFormat === 'upload-only') {
-      return 'Upload the source file unchanged. Fastest path, no browser transcoding.'
-    }
-    if (outputFormat === 'hls') {
-      return 'Experimental: generate adaptive HLS variants for playback across network conditions.'
-    }
-    return 'Create one or more MP4 files optimised for Nostr video delivery.'
-  }, [outputFormat])
+  const outputFormatDescription = t('upload.browserTranscode.description.' + outputFormat)
 
   // Concise upfront summary of what the recommended (or currently chosen)
   // settings will actually do — lets a creator proceed without ever opening
@@ -303,9 +299,9 @@ export const BrowserTranscodeStep = forwardRef<
       resolutions:
         resolutions ??
         t('upload.browserTranscode.summaryNoResolutions', { defaultValue: 'no resolutions' }),
-      quality: QUALITY_PRESET_LABELS[qualityPreset],
+      quality: qualityLabel(qualityPreset),
     })
-  }, [effectiveSelectedHeights, outputFormat, qualityPreset, t])
+  }, [effectiveSelectedHeights, outputFormat, qualityPreset, qualityLabel, t])
 
   const getDisplayCodecForHeight = useCallback(
     (height: number): ResolutionOption['suggestedCodec'] => {
@@ -344,7 +340,18 @@ export const BrowserTranscodeStep = forwardRef<
     if (!file) return
 
     try {
-      if (outputFormat === 'upload-only' || (!sourceMeta && keepOriginal)) {
+      if (manual && sourceMeta && availableResolutionOptions.length) {
+        // A smaller source must not silently erase the preferred higher resolutions.
+        const heights = selectedHeights ?? saved?.heights ?? defaultSelectedHeights
+        savePreferences(
+          remember ? { format: outputFormat, heights, keepOriginal, quality: qualityPreset } : null
+        )
+      }
+      if (
+        outputFormat === 'upload-only' ||
+        (outputFormat === 'mp4' && keepOriginal && !effectiveSelectedHeights.length) ||
+        (!sourceMeta && keepOriginal)
+      ) {
         onSkip()
         return
       }
@@ -367,6 +374,15 @@ export const BrowserTranscodeStep = forwardRef<
       if (err instanceof DOMException && err.name === 'AbortError') return
     }
   }, [
+    manual,
+    availableResolutionOptions.length,
+    selectedHeights,
+    saved,
+    defaultSelectedHeights,
+    effectiveSelectedHeights.length,
+    savePreferences,
+    remember,
+    qualityPreset,
     file,
     keepOriginal,
     onComplete,
@@ -384,7 +400,8 @@ export const BrowserTranscodeStep = forwardRef<
     return computeVariants().length
   }, [computeVariants, sourceMeta, status])
   const primaryActionLabel =
-    outputFormat === 'upload-only'
+    outputFormat === 'upload-only' ||
+    (outputFormat === 'mp4' && keepOriginal && !selectedVariantCount)
       ? t('upload.browserTranscode.uploadOriginalOnly', {
           defaultValue: 'Upload only',
         })
@@ -513,6 +530,9 @@ export const BrowserTranscodeStep = forwardRef<
         </AlertTitle>
         <AlertDescription>
           <p className="mb-3">{error}</p>
+          <Button type="button" variant="outline" onClick={onSkip}>
+            {t('upload.browserTranscode.uploadOriginal', { defaultValue: 'Upload original' })}
+          </Button>
         </AlertDescription>
       </Alert>
     )
@@ -525,7 +545,9 @@ export const BrowserTranscodeStep = forwardRef<
           <div className="flex items-center gap-2 text-sm font-medium">
             <Zap className="h-4 w-4" />
             <span>
-              {t('upload.browserTranscode.title', { defaultValue: 'Optimise for Nostr' })}
+              {manual
+                ? t('upload.mode.custom')
+                : t('upload.browserTranscode.title', { defaultValue: 'Optimise for Nostr' })}
             </span>
           </div>
           {estimatedOutputSizeMB !== undefined && (
@@ -534,33 +556,42 @@ export const BrowserTranscodeStep = forwardRef<
                 defaultValue: 'Estimated output: {{size}}',
                 size: formatEstimatedSize(estimatedOutputSizeMB),
               })}
-              {estimateLabel ? ` · ${estimateLabel}` : ''}
             </p>
           )}
         </div>
         <div className="space-y-3 p-3 sm:space-y-4 sm:p-4">
           {canTranscode ? (
             <>
-              <p className="text-sm text-muted-foreground">{recommendedSummary}</p>
+              {manual ? (
+                <p className="text-sm text-muted-foreground">
+                  {sourceMeta.width} × {sourceMeta.height} ·{' '}
+                  {formatDuration(Math.round(sourceMeta.duration))} ·{' '}
+                  {formatEstimatedSize(sourceMeta.sizeMB)}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">{recommendedSummary}</p>
+              )}
 
-              <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
-                <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="-ml-2 gap-1.5 text-muted-foreground"
-                  >
-                    {advancedOpen ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                    {t('upload.browserTranscode.advancedSettings', {
-                      defaultValue: 'Advanced video settings',
-                    })}
-                  </Button>
-                </CollapsibleTrigger>
+              <Collapsible open={manual || advancedOpen} onOpenChange={setAdvancedOpen}>
+                {!manual && (
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-2 gap-1.5 text-muted-foreground"
+                    >
+                      {advancedOpen ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                      {t('upload.browserTranscode.advancedSettings', {
+                        defaultValue: 'Advanced video settings',
+                      })}
+                    </Button>
+                  </CollapsibleTrigger>
+                )}
                 <CollapsibleContent className="space-y-3 pt-3 sm:space-y-4">
                   <div className="grid gap-3 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)] lg:gap-4">
                     <div className="space-y-1">
@@ -581,7 +612,9 @@ export const BrowserTranscodeStep = forwardRef<
                           className="h-8 w-full gap-1 px-2 text-xs sm:h-9 sm:gap-1.5 sm:px-3 sm:text-sm lg:justify-start"
                         >
                           <Upload className="h-3.5 w-3.5" />
-                          Upload only
+                          {t('upload.browserTranscode.uploadOriginalOnly', {
+                            defaultValue: 'Upload only',
+                          })}
                         </ToggleGroupItem>
                         <ToggleGroupItem
                           value="mp4"
@@ -597,7 +630,9 @@ export const BrowserTranscodeStep = forwardRef<
                           className="h-8 w-full gap-1 px-2 text-xs sm:h-9 sm:gap-1.5 sm:px-3 sm:text-sm lg:justify-start"
                         >
                           <Layers className="h-3.5 w-3.5" />
-                          HLS (experimental)
+                          {t('upload.browserTranscode.experimental', {
+                            defaultValue: 'HLS (experimental)',
+                          })}
                         </ToggleGroupItem>
                       </ToggleGroup>
                       <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
@@ -615,17 +650,7 @@ export const BrowserTranscodeStep = forwardRef<
                             title={t('upload.browserTranscode.sourceOriginal', {
                               defaultValue: 'Source / Original',
                             })}
-                            subtitle={`${sourceShortSide ?? 'Original'}p · unchanged`}
-                          />
-                        )}
-                        {hasOriginalHlsVariant && outputFormat === 'hls' && sourceShortSide && (
-                          <OptionRow
-                            title={t('upload.browserTranscode.sourceOriginal', {
-                              defaultValue: 'Source / Original',
-                            })}
-                            subtitle={`${sourceShortSide}p · ${getSourceVariantCodec(sourceMeta) === 'hevc' ? 'HEVC' : 'H.264'}`}
-                            checked={includeSourceVariant}
-                            onToggle={setIncludeSourceVariant}
+                            subtitle={`${sourceShortSide}p`}
                           />
                         )}
                         {outputFormat === 'mp4' && (
@@ -634,6 +659,7 @@ export const BrowserTranscodeStep = forwardRef<
                               sourceMeta={sourceMeta}
                               availableResolutionOptions={availableResolutionOptions}
                               selectedHeights={effectiveSelectedHeights}
+                              qualityPreset={qualityPreset}
                               supportsHevc={supportsHevc}
                               onChange={setSelectedHeights}
                             />
@@ -645,6 +671,7 @@ export const BrowserTranscodeStep = forwardRef<
                             .map(opt => (
                               <ResolutionRow
                                 key={opt.height}
+                                original={hasOriginalHlsVariant && opt.height === sourceShortSide}
                                 option={opt}
                                 codec={getDisplayCodecForHeight(opt.height)}
                                 checked={effectiveSelectedHeights.includes(opt.height)}
@@ -653,12 +680,10 @@ export const BrowserTranscodeStep = forwardRef<
                             ))}
                         {outputFormat === 'mp4' && (
                           <OptionRow
-                            title={t('upload.browserTranscode.sourceOriginal', {
-                              defaultValue: 'Source / Original',
-                            })}
-                            subtitle={t('upload.browserTranscode.keepOriginal', {
+                            title={t('upload.browserTranscode.keepOriginal', {
                               defaultValue: 'Keep original',
                             })}
+                            subtitle={formatEstimatedSize(sourceMeta.sizeMB)}
                             checked={keepOriginal}
                             onToggle={setKeepOriginal}
                           />
@@ -687,32 +712,40 @@ export const BrowserTranscodeStep = forwardRef<
                           size="sm"
                           className="h-8 w-full px-2 text-xs sm:h-9 sm:px-3 sm:text-sm"
                         >
-                          Compact
+                          {qualityLabel('compact')}
                         </ToggleGroupItem>
                         <ToggleGroupItem
                           value="balanced"
                           size="sm"
                           className="h-8 w-full px-2 text-xs sm:h-9 sm:px-3 sm:text-sm"
                         >
-                          Balanced
+                          {qualityLabel('balanced')}
                         </ToggleGroupItem>
                         <ToggleGroupItem
                           value="high-motion"
                           size="sm"
                           className="h-8 w-full px-2 text-xs sm:h-9 sm:px-3 sm:text-sm"
                         >
-                          High motion
+                          {qualityLabel('high-motion')}
                         </ToggleGroupItem>
                       </ToggleGroup>
                       <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
-                        Higher presets use more bitrate for motion-heavy videos.
+                        {t('upload.browserTranscode.qualityHint')}
                       </p>
                     </div>
                   )}
                 </CollapsibleContent>
               </Collapsible>
 
-              <div className="flex flex-col gap-1.5 pt-1 sm:flex-row sm:flex-wrap sm:gap-2">
+              <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+                {manual && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={remember} onCheckedChange={v => setRemember(v === true)} />
+                    {t('upload.browserTranscode.remember', {
+                      defaultValue: 'Remember settings on this device',
+                    })}
+                  </label>
+                )}
                 {!hidePrimaryAction && (
                   <Button
                     type="button"
@@ -787,21 +820,19 @@ export const BrowserTranscodeStep = forwardRef<
 // ── Sub-component ────────────────────────────────────────────────────────────
 
 interface ResolutionRowProps {
+  original?: boolean
   option: ResolutionOption
   codec: ResolutionOption['suggestedCodec']
   checked: boolean
   onToggle: (checked: boolean) => void
 }
 
-function ResolutionRow({ option, codec, checked, onToggle }: ResolutionRowProps) {
+function ResolutionRow({ original, option, codec, checked, onToggle }: ResolutionRowProps) {
   return (
     <label className="flex cursor-pointer items-start gap-2 border-b px-2.5 py-1.5 last:border-b-0 hover:bg-muted/40 sm:items-center sm:py-2">
       <Checkbox checked={checked} onCheckedChange={value => onToggle(value === true)} />
       <span className="text-xs sm:text-sm">
-        {option.height}p
-        {option.height === 360 && (
-          <span className="ml-1 text-xs text-muted-foreground">(standard fallback resolution)</span>
-        )}
+        {option.height}p{original && ' · Original'}
         <span className="ml-1.5 text-xs text-muted-foreground">
           {codec === 'hevc' ? 'HEVC' : 'H.264'}
         </span>

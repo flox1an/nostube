@@ -81,6 +81,7 @@ export interface UploadDetailsScreenProps {
   onAddTranscodedVideo: (video: VideoVariant) => void
   onStatusChange: (status: TranscodeStatus) => void
   onChangeSettings: () => void
+  servers?: string[]
   /** Pro mode: relay choice and event preview (the optional sections open on their own). */
   pro?: boolean
   /** Plain-language reason the last upload failed. */
@@ -152,6 +153,7 @@ export function UploadDetailsScreen({
   onStartBackground,
   onBrowserTranscodeComplete,
   onBrowserTranscodeSkip,
+  servers,
   pro = false,
   uploadError,
 }: UploadDetailsScreenProps) {
@@ -194,7 +196,8 @@ export function UploadDetailsScreen({
     <div className="min-w-0 space-y-6">
       {file && uploadState === 'transcoding' && !browserTranscodeState ? (
         <BrowserTranscodeStep
-          pro={pro || adjusting}
+          pro={pro}
+          manual={adjusting}
           file={file}
           backgroundState={undefined}
           onStartBackground={onStartBackground}
@@ -205,6 +208,8 @@ export function UploadDetailsScreen({
       ) : (
         <div data-slot="processing-rail" id="upload-processing" className="scroll-mt-24">
           <ProcessingRail
+            servers={servers}
+            pro={pro}
             draftId={draftId}
             browserTranscodeState={browserTranscodeState}
             uploadState={uploadState}

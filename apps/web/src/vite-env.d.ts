@@ -6,6 +6,7 @@ declare global {
     readonly VITE_NSFW_SAFETY?: string
     /** `true` builds the nostube-server instance build; see packages/core/src/instance-config.ts */
     readonly VITE_INSTANCE_BUILD?: string
+    readonly VITE_LOCAL_UPLOAD_COPIES?: string
   }
 }
 

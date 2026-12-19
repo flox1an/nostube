@@ -38,6 +38,60 @@ npm run dev
 
 Vite serves the app on port 8080. To try the Node server, run `npm run build` and then `npm run server:dev`. It serves `dist/` together with the oEmbed and playlist APIs on `PORT` (default 8080, so stop Vite first).
 
+### Local upload test
+
+Run the full web app with a disposable Nostube Server. Its relay and Blossom store share
+`127.0.0.1:18780`. Both accept writes from one temporary account. From the repository root,
+after `npm ci`, build the debug binary once and rebuild it after server changes.
+
+```sh
+scripts/build-server-web.sh
+cargo build --manifest-path apps/server/Cargo.toml
+npm run dev:upload --workspace nostube
+```
+
+For subsequent sessions just run the last command.
+
+1. Open [the local upload page](http://127.0.0.1:18781/upload) in a fresh private window without extensions. Choose **Log in**, select the key tab and load the temporary `writer.txt` file whose path the command prints. Never use your personal key.
+2. Check that the only storage destination is `127.0.0.1:18780`. Drop a disposable local video. File selection can start uploading immediately. For a synthetic sample with FFmpeg, run the command below.
+3. In the Network panel, look for a local `PUT /upload` (or `PATCH` for large files). A first `HEAD` returning 404 means the file is new. Select **Publish video** to test the separate relay write. Check playback and the returned event's media URLs. With [nak](https://github.com/fiatjaf/nak) installed, run `nak req -k 34235 -k 34236 -l 1 ws://127.0.0.1:18780`.
+4. Close the private window to discard browser storage. Stop the command with Ctrl+C to delete the temporary key, media and database. Each start creates a new identity and data directory.
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=25 -t 9 -c:v libx264 -pix_fmt yuv420p sample.mp4
+```
+
+The launcher binds both services to loopback, uses the web app's instance entry with a local
+`/api/config` proxy, sets private reach with no mirrors and restricts page connections to the
+local test ports via Content Security Policy. The normal `npm run dev` uses public services.
+Use local files only. External link navigation and browser extensions are outside this isolation.
+Drafts stay in browser storage. A private draft sync warning is expected because this setup
+does not configure a private-content relay.
+
+#### Test two additional copies
+
+From the repository root, choose one of these commands instead of the single-server launch.
+
+```sh
+npm run dev:upload --workspace nostube -- --copies
+npm run dev:upload --workspace nostube -- --copies --fail-once
+```
+
+Upload a fresh MP4. Expand the destination line during transfer. The app uploads to port
+`18780` and requests copies on `18782` and `18783`. The latter two deliberately wait two
+and four seconds per mirror request so you can watch the count change. With
+`--fail-once`, the last server returns HTTP 503 on its first mirror request. The status
+turns red. Retry failed targets in the status dropdown and check for three confirmations.
+Use a fresh session for each scenario, since already stored files skip transfers.
+
+Each store is a separate Nostube Server with its own data directory and the same temporary
+writer. The web app still uses only the relay on `18780`. The two additional stores listen
+internally on `18792` and `18793`. Their loopback adapters implement `PUT /mirror` for the
+test because the built-in mirror handler rejects private source addresses. Each adapter
+reads only a hash path on the primary test server, refuses redirects and streams the file
+with the original upload authorization to its own server. This exercises the web client's
+copy and retry logic. It does not test the native mirror handler.
+
 ### Site
 
 The site needs an instance config. In development it either proxies `/api/config` to a running Nostube Server or builds one from environment variables:

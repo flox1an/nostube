@@ -4,13 +4,18 @@ import {
   assignMp4ResolutionCodecs,
   computeBrowserTranscodeVideoBitrate,
   computeTargetDimensions,
+  type BrowserTranscodeQualityPreset,
   type ResolutionOption,
   type TranscodeSourceMeta,
 } from '@nostube/core/video-transcode'
 
-function estimateVariantSizeMB(height: number, sourceMeta: TranscodeSourceMeta): number {
+function estimateVariantSizeMB(
+  height: number,
+  sourceMeta: TranscodeSourceMeta,
+  quality: BrowserTranscodeQualityPreset
+): number {
   const { width, height: h } = computeTargetDimensions(sourceMeta.width, sourceMeta.height, height)
-  const videoBitrateBps = computeBrowserTranscodeVideoBitrate(width, h, 'balanced', sourceMeta)
+  const videoBitrateBps = computeBrowserTranscodeVideoBitrate(width, h, quality, sourceMeta)
   const bytes = ((videoBitrateBps + BROWSER_TRANSCODE_AUDIO_BITRATE) * sourceMeta.duration) / 8
   return bytes / (1024 * 1024)
 }
@@ -28,6 +33,7 @@ export interface TranscodeVariantPickerProps {
   sourceMeta: TranscodeSourceMeta
   availableResolutionOptions: ResolutionOption[]
   selectedHeights: number[]
+  qualityPreset?: BrowserTranscodeQualityPreset
   supportsHevc: boolean
   onChange: (heights: number[]) => void
 }
@@ -36,6 +42,7 @@ export function TranscodeVariantPicker({
   sourceMeta,
   availableResolutionOptions,
   selectedHeights,
+  qualityPreset = 'balanced',
   supportsHevc,
   onChange,
 }: TranscodeVariantPickerProps) {
@@ -63,7 +70,7 @@ export function TranscodeVariantPicker({
       {[...availableResolutionOptions].reverse().map(opt => {
         const codec = getCodecForHeight(opt.height)
         const checked = selectedHeights.includes(opt.height)
-        const sizeMB = estimateVariantSizeMB(opt.height, sourceMeta)
+        const sizeMB = estimateVariantSizeMB(opt.height, sourceMeta, qualityPreset)
         const id = `variant-${opt.height}`
         return (
           <label

@@ -261,7 +261,7 @@ export function PublicationStatusButton() {
   const confirmed = targets.filter(target => target.status === 'confirmed').length
   const pending = activities.some(activity => activity.status === 'pending')
   const problem =
-    confirmed < targets.length ||
+    targets.some(target => target.status === 'failed' || target.status === 'timeout') ||
     activities.some(
       activity => activity.status === 'failed' || activity.status === 'partial' || !!activity.error
     )

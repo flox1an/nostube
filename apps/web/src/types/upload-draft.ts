@@ -40,6 +40,7 @@ export interface BrowserTranscodeState {
   startedAt: number
   updatedAt: number
   completedAt?: number
+  sharedHlsProgress?: boolean
   variants: BrowserTranscodeVariantState[]
   uploadProgress?: {
     uploadedBytes: number

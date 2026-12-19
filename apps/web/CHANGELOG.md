@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.113] - 2026-12-19
+
+### Added
+
+- Upload page: choose video processing before selecting a file (Automatic, Upload original, Custom settings). Custom settings can be remembered on this device.
+- The upload progress shows the storage destination, pending copies and per-server status; finished uploads count confirmed copies.
+- `npm run dev:upload` starts a disposable local Nostube Server for end-to-end upload tests, optionally with two mirror targets.
+
+### Changed
+
+- MP4 conversion shows progress per resolution; HLS shows one shared progress. Failed resolutions stay visible.
+- The upload progress distinguishes transfer, server confirmation and copying instead of one generic "Processing" label.
+- The publishing status icon stays neutral while waiting and turns red only for failures, timeouts or partial results.
+- More German translations in the upload flow.
+
 ## [0.2.112] - 2026-12-19
 
 ### Fixed

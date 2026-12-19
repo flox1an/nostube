@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import {
+  beginPublication,
+  dismissPublication,
+  updatePublication,
+} from '@nostube/widgets/publication'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProcessingRail } from './ProcessingRail'
 import { TestApp } from '@/test/TestApp'
@@ -63,6 +68,57 @@ function renderRail(overrides: Partial<ProcessingRailProps> = {}) {
 describe('ProcessingRail', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('shows only this draft’s active destinations and switches from transfer to confirmation and copying', () => {
+    const id = beginPublication({
+      label: 'clip.mp4',
+      uploadDraftId: 'draft-1',
+      phase: 'uploading',
+      unit: 'bytes',
+      completed: 30,
+      total: 100,
+      targets: [{ url: 'https://one.example', status: 'pending' }],
+    })
+    const other = beginPublication({
+      label: 'clip.mp4',
+      uploadDraftId: 'draft-2',
+      phase: 'uploading',
+      targets: [{ url: 'https://other.example', status: 'pending' }],
+    })
+    renderRail({ browserTranscodeState: { ...baseState, status: 'uploading' } })
+    expect(screen.getByText(/one.example/)).toBeInTheDocument()
+    expect(screen.queryByText(/other.example/)).toBeNull()
+    expect(screen.getByText('30%')).toBeInTheDocument()
+    act(() => updatePublication(id, { phase: 'processing', completed: 100 }))
+    expect(screen.getByText('Waiting for server confirmation')).toBeInTheDocument()
+    expect(screen.queryByText('100%')).toBeNull()
+    act(() =>
+      updatePublication(id, { targets: [{ url: 'https://one.example', status: 'confirmed' }] })
+    )
+    expect(screen.getByText('Finishing upload')).toBeInTheDocument()
+    act(() =>
+      updatePublication(id, {
+        phase: 'mirroring',
+        completed: 0,
+        targets: [
+          { url: 'https://one.example', status: 'confirmed' },
+          { url: 'http://127.0.0.1:18780', status: 'pending' },
+        ],
+      })
+    )
+    expect(screen.getByText('Copying to other servers')).toBeInTheDocument()
+    const summary = screen.getByText(/Blossom · 127.0.0.1:18780/)
+    expect(summary).toHaveTextContent('1 copy pending')
+    expect(summary).not.toHaveTextContent('one.example')
+    fireEvent.click(summary)
+    expect(screen.getByText('one.example')).toBeVisible()
+    act(() => {
+      for (const key of [id, other]) {
+        updatePublication(key, { status: 'success' })
+        dismissPublication(key)
+      }
+    })
   })
 
   it('shows active processing progress', () => {
@@ -192,6 +248,32 @@ describe('ProcessingRail', () => {
     expect(onRetry).not.toHaveBeenCalled()
   })
 
+  it('counts only distinct confirmed hosts and expands the stored copies', () => {
+    const blob = (host: string) => ({
+      url: 'https://' + host + '/clip.mp4',
+      sha256: 'abc',
+      size: 10,
+      uploaded: 1,
+    })
+    renderRail({
+      browserTranscodeState: undefined,
+      uploadState: 'finished',
+      servers: ['https://skipped.example'],
+      videos: [
+        {
+          ...video,
+          uploadedBlobs: [blob('primary.example')],
+          mirroredBlobs: [blob('copy.example'), blob('copy.example')],
+        },
+      ],
+    })
+    const summary = screen.getByText(/Stored on primary.example/)
+    expect(summary).toHaveTextContent('1 copy')
+    expect(screen.queryByText(/skipped.example/)).toBeNull()
+    fireEvent.click(summary)
+    expect(screen.getByText('copy.example')).toBeVisible()
+  })
+
   it('renders VideoFilesPanel after completion', () => {
     renderRail({
       browserTranscodeState: { ...baseState, status: 'complete' },
@@ -199,6 +281,10 @@ describe('ProcessingRail', () => {
       videos: [video],
     })
 
+    const details = screen.getByText('Manage files and resolutions').closest('details')
+    expect(details).not.toHaveAttribute('open')
+    fireEvent.click(screen.getByText('Manage files and resolutions'))
+    expect(details).toHaveAttribute('open')
     expect(screen.getByTestId('video-files-panel')).toHaveAttribute('data-count', '1')
   })
 })

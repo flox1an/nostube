@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { StorageSummary } from './StorageSummary'
+import { useUploadPhase } from './useUploadPhase'
 import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
@@ -11,7 +13,11 @@ import {
 } from 'lucide-react'
 import { Button } from '@nostube/widgets/components/button'
 import { Progress } from '@nostube/widgets/components/progress'
-import { estimateRemainingSeconds, formatEtaSeconds } from '@/lib/transcode-progress'
+import {
+  estimateRemainingSeconds,
+  formatEtaSeconds,
+  transcodeFraction,
+} from '@/lib/transcode-progress'
 import { describeUploadError } from '@/lib/upload-error'
 import { VideoFilesPanel } from './VideoFilesPanel'
 import type { ChunkedUploadProgress } from '@/lib/blossom-upload'
@@ -19,6 +25,8 @@ import type { TranscodeStatus } from '@/hooks/useDvmTranscodeManager'
 import type { VideoVariant } from '@/lib/video-processing'
 import type { BrowserTranscodeState } from '@/types/upload-draft'
 export interface ProcessingRailProps {
+  servers?: string[]
+  pro?: boolean
   draftId: string
   browserTranscodeState: BrowserTranscodeState | undefined
   uploadState: 'initial' | 'transcoding' | 'uploading' | 'finished'
@@ -41,6 +49,8 @@ export interface ProcessingRailProps {
 }
 
 export function ProcessingRail({
+  servers = [],
+  pro,
   draftId,
   browserTranscodeState,
   uploadState,
@@ -60,7 +70,14 @@ export function ProcessingRail({
   onStatusChange,
 }: ProcessingRailProps) {
   const { t } = useTranslation()
-  const [expanded, setExpanded] = useState(false)
+  const { activity, pending, finalising, label } = useUploadPhase(draftId, browserTranscodeState)
+  const [showVariants, setShowVariants] = useState<boolean>()
+  const separate =
+    !browserTranscodeState?.sharedHlsProgress && !!browserTranscodeState?.variants.length
+  const expanded =
+    separate &&
+    (showVariants ??
+      (browserTranscodeState.status === 'transcoding' && browserTranscodeState.variants.length > 1))
 
   const browserActive =
     !!browserTranscodeState &&
@@ -74,6 +91,9 @@ export function ProcessingRail({
     (!!error && !complete)
 
   const progress = useMemo(() => {
+    if (activity?.unit && activity.total && activity.completed !== undefined) {
+      return Math.min(100, Math.round((100 * activity.completed) / activity.total))
+    }
     if (browserTranscodeState?.status === 'uploading') {
       return browserTranscodeState.uploadProgress?.percentage ?? 0
     }
@@ -81,51 +101,28 @@ export function ProcessingRail({
       browserTranscodeState?.status === 'transcoding' &&
       browserTranscodeState.variants.length > 0
     ) {
-      const total = browserTranscodeState.variants.reduce((sum, variant) => {
-        if (variant.status === 'done') return sum + 1
-        if (variant.status === 'active') return sum + variant.progress
-        return sum
-      }, 0)
-      return Math.round((total / browserTranscodeState.variants.length) * 100)
+      return Math.round(transcodeFraction(browserTranscodeState.variants) * 100)
     }
     if (uploadOnlyActive) return uploadProgress?.percentage ?? 0
     return 0
-  }, [browserTranscodeState, uploadOnlyActive, uploadProgress?.percentage])
+  }, [activity, browserTranscodeState, uploadOnlyActive, uploadProgress?.percentage])
 
   const eta = useMemo(() => {
     if (!browserTranscodeState) return undefined
-    if (browserTranscodeState.status === 'uploading' && browserTranscodeState.uploadProgress) {
-      return estimateRemainingSeconds(
-        browserTranscodeState.uploadProgress.percentage / 100,
-        browserTranscodeState.startedAt,
-        browserTranscodeState.updatedAt
-      )
-    }
     if (
       browserTranscodeState.status !== 'transcoding' ||
       browserTranscodeState.variants.length === 0
     ) {
       return undefined
     }
-    const total = browserTranscodeState.variants.reduce((sum, variant) => {
-      if (variant.status === 'done') return sum + 1
-      if (variant.status === 'active') return sum + variant.progress
-      return sum
-    }, 0)
     return estimateRemainingSeconds(
-      total / browserTranscodeState.variants.length,
+      transcodeFraction(browserTranscodeState.variants),
       browserTranscodeState.startedAt,
       browserTranscodeState.updatedAt
     )
   }, [browserTranscodeState])
 
   if (browserActive || uploadOnlyActive) {
-    const label = browserTranscodeState
-      ? t(`upload.rail.${browserTranscodeState.status}`, {
-          defaultValue:
-            browserTranscodeState.status === 'uploading' ? 'Uploading...' : 'Processing...',
-        })
-      : t('upload.rail.uploadingUnchanged', { defaultValue: 'Uploading unchanged...' })
     // What the job produces, e.g. "720p H.264 · 480p H.264", so the settings are never a mystery.
     const outputSummary = browserTranscodeState?.variants.map(variant => variant.label).join(' · ')
 
@@ -164,18 +161,24 @@ export function ProcessingRail({
 
     return (
       <div className="sticky top-0 z-10 rounded-md border bg-background/95 p-3 shadow-sm backdrop-blur">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="truncate font-medium">{label}</span>
-              <span className="shrink-0 text-muted-foreground">{Math.round(progress)}%</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+              <span role="status" className="font-medium">
+                {label}
+              </span>
+              {!finalising && (
+                <span className="shrink-0 tabular-nums text-muted-foreground">
+                  {Math.round(progress)}%
+                </span>
+              )}
             </div>
-            <Progress value={progress} />
-            {outputSummary && (
+            {!finalising && <Progress value={progress} />}
+            {outputSummary && !expanded && (
               <p className="truncate text-xs text-muted-foreground">{outputSummary}</p>
             )}
-            {eta !== undefined && (
+            {!pending.length && eta !== undefined && (
               <p className="text-xs text-muted-foreground">
                 {t('upload.rail.eta', {
                   defaultValue: 'ETA {{eta}}',
@@ -184,12 +187,12 @@ export function ProcessingRail({
               </p>
             )}
           </div>
-          {browserTranscodeState?.variants.length ? (
+          {separate ? (
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              onClick={() => setExpanded(v => !v)}
+              onClick={() => setShowVariants(!expanded)}
               aria-expanded={expanded}
               aria-label={
                 expanded
@@ -230,6 +233,13 @@ export function ProcessingRail({
           )}
         </div>
 
+        <div className="mt-2">
+          <StorageSummary
+            servers={servers}
+            targets={activity?.targets}
+            mirroring={activity?.phase === 'mirroring'}
+          />
+        </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {t('upload.rail.keepOpen', {
             defaultValue:
@@ -243,9 +253,17 @@ export function ProcessingRail({
               <div key={variant.label} className="space-y-1">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{variant.label}</span>
-                  <span>{Math.round(variant.progress * 100)}%</span>
+                  <span
+                    className={variant.status === 'error' ? 'text-destructive' : 'tabular-nums'}
+                  >
+                    {variant.status === 'active'
+                      ? `${Math.round(variant.progress * 100)}%`
+                      : t('upload.rail.variant.' + variant.status, {
+                          defaultValue: variant.status,
+                        })}
+                  </span>
                 </div>
-                <Progress value={variant.progress * 100} />
+                {variant.status === 'active' && <Progress value={variant.progress * 100} />}
               </div>
             ))}
           </div>
@@ -315,8 +333,18 @@ export function ProcessingRail({
   }
 
   if (complete) {
+    const storedUrls = videos.flatMap(video =>
+      [...(video.uploadedBlobs ?? []), ...(video.mirroredBlobs ?? [])].map(blob => blob.url)
+    )
     return (
       <div className="space-y-3">
+        {browserTranscodeState?.variants
+          .filter(v => v.status === 'error')
+          .map(v => (
+            <p key={v.label} role="alert" className="text-sm text-destructive">
+              {v.label} · {t('upload.rail.variant.error')}
+            </p>
+          ))}
         {error && (
           <p
             role="alert"
@@ -325,27 +353,40 @@ export function ProcessingRail({
             {error}
           </p>
         )}
-        <div className="flex items-center gap-2 rounded-md border bg-muted/20 p-3 text-sm text-muted-foreground">
-          <CheckCircle2 className="h-4 w-4 text-green-500" />
-          <span>
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border bg-muted/20 p-3 text-sm"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-500" />
+          <div className="min-w-0 flex-1">
             {t('upload.rail.filesUploaded', {
               count: videos.length,
               defaultValue: `${videos.length} file${videos.length === 1 ? '' : 's'} uploaded`,
             })}
-          </span>
+            <StorageSummary
+              stored
+              servers={storedUrls}
+              multipleFiles={videos.length > 1 || hasHlsVideo}
+            />
+          </div>
         </div>
-        <VideoFilesPanel
-          draftId={draftId}
-          videos={videos}
-          uploadState={uploadState}
-          uploadProgress={uploadProgress}
-          deletingIndex={deletingIndex}
-          hasHlsVideo={hasHlsVideo}
-          onRemove={onRemoveVideo}
-          onAddAdditional={onAddAdditional}
-          onComplete={onAddTranscodedVideo}
-          onStatusChange={onStatusChange}
-        />
+        <details className="space-y-3" open={pro || videos.length > 1 || hasHlsVideo}>
+          <summary className="cursor-pointer text-sm font-medium">
+            {t('upload.rail.manage', { defaultValue: 'Manage files and resolutions' })}
+          </summary>
+          <VideoFilesPanel
+            draftId={draftId}
+            videos={videos}
+            uploadState={uploadState}
+            uploadProgress={uploadProgress}
+            deletingIndex={deletingIndex}
+            hasHlsVideo={hasHlsVideo}
+            onRemove={onRemoveVideo}
+            onAddAdditional={onAddAdditional}
+            onComplete={onAddTranscodedVideo}
+            onStatusChange={onStatusChange}
+          />
+        </details>
       </div>
     )
   }

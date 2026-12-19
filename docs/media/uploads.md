@@ -6,8 +6,15 @@ An upload in the Nostube web app goes through four stages: pick a file, optional
 
 ## The flow
 
-1. **Choose the source.** The upload page (`/upload`) needs a signed-in user. A file can be dropped anywhere on the page, or picked with **Select file**; a link goes into the URL field. You do not have to configure anything first: unless you already have a server list, the page fills in the instance's proxy or the free defaults. The storage card shows which servers will receive the file (e.g. `2 of 5` when some are unchecked), and **Choose servers** opens the list, where a checkbox per server decides whether uploads go there (see [Blossom storage](/media/blossom#your-server-list)). Existing drafts are listed below the form.
-2. **Optimise for Nostr.** As soon as a file is dropped, nostube decides on its own. Files under 50 MB with an H.264 or H.265 video track (a phone short, say) are uploaded unchanged; converting them saves little. Anything else starts converting in the browser with the recommended settings (see below). The progress rail shows what is produced (e.g. `720p H.264`) and the details form is usable meanwhile. Keep the tab open until it is done: the browser asks before it is closed or reloaded while an upload or conversion runs, and your signer may ask to approve the upload. **Adjust** on the rail stops the conversion and opens the conversion options (resolutions, format, quality, **Upload only** for the source file unchanged); once the conversion has made progress it asks first. The **×** button cancels; after a cancel or a failure the rail names the cause (and the server, for a network or server problem) and offers **Retry** and **Change settings**. Without WebCodecs in the browser, the conversion settings appear first and wait for a click.
+1. **Open the upload page.** The upload page (`/upload`) needs a signed-in user. A file can be dropped anywhere on the page, or picked with **Select file**; a link goes into the URL field. You do not have to configure anything first: unless you already have a server list, the page fills in the instance's proxy or the free defaults. The storage card shows which servers will receive the file (e.g. `2 of 5` when some are unchecked), and **Choose servers** opens the list, where a checkbox per server decides whether uploads go there (see [Blossom storage](/media/blossom#your-server-list)). Existing drafts are listed below the form.
+2. **Choose video processing before selecting a file.** The browser remembers the mode independently of **Show all options**.
+
+   - **Automatic (recommended)** starts immediately. Files under 50 MB with H.264 or H.265 video upload unchanged. For other files Nostube starts a recommended MP4 conversion when supported.
+   - **Upload original** starts uploading the selected file without conversion.
+   - **Custom settings** analyses the file locally and waits for you to start. Choose the output format, resolutions, quality and whether to include the original file with MP4 output. **Remember settings on this device** saves the choices when you start. Uncheck it before starting to clear the saved choices. Only available resolutions are preselected. If none match, the app suggests suitable defaults. You still confirm every file.
+
+   You can edit the details while the job runs. Keep the tab open. Your signer may ask you to approve the upload. The progress panel shows each MP4 resolution separately and a shared progress indicator for HLS. **Adjust** stops the current conversion and opens its settings. Once conversion has progressed, the app asks first. After cancellation or failure, use **Retry** or **Change settings**.
+
 3. **Upload to Blossom.** Every resulting file is uploaded from the browser to one server, and the other servers copy it from there (see the upload strategy below).
 4. **Details.** Add a title, description, tags, language, thumbnail, subtitles and an optional content warning while the upload runs. The draft is saved in the browser, so a reload does not lose it.
 5. **Publish.** Details and publishing share one page: the right column shows how the video will appear, what is still missing (processing, title, thumbnail) and the publish button; on small screens a bar above the bottom navigation shows the next missing step and the publish button. Publishing asks your signer for approval. **Show all options** adds relay selection and the event preview. The web app builds a video event (kind `34235`, or `34236` for portrait video). It signs the event with your signer and sends it to your write relays. The event format is described in [NIP-71 video events](/developers/nip-71).
@@ -37,8 +44,18 @@ The upload succeeds if at least one server accepts the file. The URL of the serv
 
 ### Progress and relay confirmations
 
+The upload page shows the planned destination, then an active Blossom host and the number
+of copies still pending. Expand the destination line to see each server's status.
+After upload, the summary counts confirmed copies for a single file. For multiple variants
+or HLS it counts storage hosts, since different files may be on different servers. Publishing
+the video post is a separate action. Open **Manage files and resolutions** to see a single
+file's details or add another resolution. Multiple variants, HLS and **Show all options**
+open the file list automatically.
+
+To try the flow without public services, follow the [local upload test](/developers/#local-upload-test).
+
 The navbar's send icon shows confirmed targets as a ratio, for example **9/10**.
-It turns red while any target is unconfirmed or an operation has failed. Click the icon to open
+It stays neutral while waiting and turns red for failures, timeouts or partial results. Click the icon to open
 the status dropdown with per-operation progress and relay details. The dropdown opens by itself
 once when an operation ends partly confirmed or failed, without taking focus; slow targets alone
 do not open it. This display does not change network timeouts.
@@ -64,7 +81,7 @@ do not open it. This display does not change network timeouts.
 
 ## Browser transcoding
 
-Nostube converts videos in the browser with [Mediabunny](https://mediabunny.dev) and the WebCodecs API, in a Web Worker. Only the converted output is uploaded, so the original file never leaves your device unless you choose to upload it too. Browser transcoding is the main encoding path; the reasons are recorded in [ADR 0002](https://github.com/flox1an/nostube/blob/main/docs/adr/0002-browser-based-transcoding.md). The code lives in `packages/core/src/video-transcode.ts`.
+Nostube converts videos in the browser with [Mediabunny](https://mediabunny.dev) and the WebCodecs API, in a Web Worker. During conversion the source stays on your device. The app uploads the converted output and any original you explicitly include. Automatic mode can also skip conversion and upload the original directly. Browser transcoding is the main encoding path; the reasons are recorded in [ADR 0002](https://github.com/flox1an/nostube/blob/main/docs/adr/0002-browser-based-transcoding.md). The code lives in `packages/core/src/video-transcode.ts`.
 
 ### When the app suggests a conversion
 

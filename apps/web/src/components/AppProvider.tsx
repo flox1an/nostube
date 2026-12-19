@@ -9,6 +9,13 @@ import { getInstanceConfig, instanceRelays } from '@nostube/core/instance-config
 import { getPresetPubkey } from '@nostube/core/preset'
 
 const instance = getInstanceConfig()
+// Only the loopback integration launcher supplies additional Blossom stores.
+const localCopies =
+  import.meta.env.DEV && instance?.origin === 'http://127.0.0.1:18780'
+    ? (import.meta.env.VITE_LOCAL_UPLOAD_COPIES ?? '')
+        .split(',')
+        .filter((url: string) => /^http:\/\/127\.0\.0\.1:1878[23]$/.test(url))
+    : []
 
 /**
  * Instance build (nostube-server ADR 0005): laid over the saved settings on every load and
@@ -26,7 +33,11 @@ const instanceOverlay: Partial<AppConfig> | null = instance && {
       ? (['read', 'write'] as RelayTag[])
       : (['read'] as RelayTag[]),
   })),
-  blossomServers: [{ url: instance.origin, name: new URL(instance.origin).host, tags: [] }],
+  blossomServers: [instance.origin, ...localCopies].map(url => ({
+    url,
+    name: new URL(url).host,
+    tags: [],
+  })),
   cachingServers: [],
   selectedPresetPubkey: null,
   viewTrackingEnabled: false,

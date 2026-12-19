@@ -130,6 +130,14 @@ const instanceOrigin = getInstanceConfig()?.origin
  */
 export const DEFAULT_UPLOAD_SERVERS = instanceOrigin ? [instanceOrigin] : DEFAULT_BLOSSOM_SERVERS
 
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
 /**
  * Derive a display name from a server URL
  */

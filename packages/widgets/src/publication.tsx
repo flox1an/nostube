@@ -8,6 +8,7 @@ export type PublicationTarget = {
 }
 export type PublicationActivity = {
   id: string
+  uploadDraftId?: string
   hidden?: boolean
   label: string
   phase:

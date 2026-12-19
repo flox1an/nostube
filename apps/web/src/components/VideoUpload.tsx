@@ -132,6 +132,9 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
     setVideoUrl,
     file,
     uploadInfo,
+    uploadMode,
+    setUploadMode,
+    analysingFile,
     uploadState,
     thumbnailBlob,
     thumbnailSource,
@@ -535,15 +538,6 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
 
   const screenTitle = t('upload.screen.source.title', { defaultValue: 'Upload video' })
 
-  const screenDescription =
-    screen === 'source'
-      ? t('upload.screen.source.description', {
-          defaultValue: 'Choose file upload or URL to start',
-        })
-      : t('upload.screen.details.description', {
-          defaultValue: 'Add details while your video is processed',
-        })
-
   if (!user) {
     return (
       <div className="max-w-560 mx-auto sm:p-4">
@@ -641,7 +635,6 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
               </div>
             )}
           </CardTitle>
-          <p className="text-sm text-muted-foreground mt-2">{screenDescription}</p>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -661,6 +654,9 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
               originalVideoInfo={originalVideoInfo}
               deletingIndex={deletingIndex}
               hasHlsVideo={hasHlsVideo}
+              uploadMode={uploadMode}
+              setUploadMode={setUploadMode}
+              analysingFile={analysingFile}
               servers={uploadServers}
               serverCount={configuredServerCount}
               onFileDrop={wrappedOnDrop}
@@ -683,6 +679,7 @@ export function VideoUpload({ draft, onBack, onPersist }: UploadFormProps) {
           {screen === 'details' && (
             <div className="grid grid-cols-1 gap-8 pb-16 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:pb-0">
               <UploadDetailsScreen
+                servers={inputMethod === 'file' ? uploadServers : []}
                 pro={proMode}
                 title={title}
                 setTitle={setTitle}

@@ -8,6 +8,7 @@ import { useUploadManager } from '@/providers/upload'
 import { EventPreview } from './EventPreview'
 import { Button } from '@nostube/widgets/components/button'
 import { useScrollDirection } from '@/hooks/useScrollDirection'
+import { useUploadPhase } from './useUploadPhase'
 import { PublishButton } from './PublishButton'
 import { formatTimestamp } from '@nostube/core/format-utils'
 
@@ -120,6 +121,7 @@ export function UploadPublishPanel({
   const { t } = useTranslation()
   const uploadManager = useUploadManager()
 
+  const { label: videoPhase } = useUploadPhase(draftId, browserTranscodeState)
   const dvmActive = uploadManager.hasActiveTask(draftId)
   const browserJobActive =
     !!browserTranscodeState &&
@@ -153,14 +155,14 @@ export function UploadPublishPanel({
         target: 'processing',
       }
     : videoProcessing
-      ? { label: t('upload.review.checklist.videoProcessing', { defaultValue: 'Processing...' }) }
+      ? { label: videoPhase }
       : videos.length === 0
         ? { label: t('upload.draft.status.addVideo'), target: 'processing' }
         : !titleSet
           ? { label: t('upload.draft.status.addTitle'), target: 'title' }
           : !hasThumbnailSet
             ? { label: t('upload.draft.status.addThumbnail'), target: 'thumbnail' }
-            : { label: t('upload.draft.status.ready') }
+            : { label: t('upload.rail.ready', { defaultValue: 'Ready' }) }
   const nextTarget = nextStep.target
 
   return (
@@ -215,7 +217,7 @@ export function UploadPublishPanel({
             uploadFailed
               ? t('upload.panel.videoFailed', { defaultValue: 'Upload failed' })
               : videoProcessing
-                ? t('upload.review.checklist.videoProcessing', { defaultValue: 'Processing...' })
+                ? videoPhase
                 : undefined
           }
           onJump={() => onJump('processing')}
@@ -263,7 +265,7 @@ export function UploadPublishPanel({
         }`}
       >
         <p className="min-w-0 flex-1 text-sm">
-          <span className="block truncate font-medium">{nextStep.label}</span>
+          <span className="block text-balance font-medium">{nextStep.label}</span>
         </p>
         {nextTarget ? (
           <Button type="button" variant="outline" onClick={() => onJump(nextTarget)}>

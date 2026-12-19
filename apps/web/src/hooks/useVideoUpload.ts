@@ -6,6 +6,7 @@ import { useCurrentUser, useAppContext, useNostrPublish } from '@/hooks'
 import { deleteBlobsFromServers, type ChunkedUploadProgress } from '@/lib/blossom-upload'
 import { uploadServerUrls } from '@/lib/blossom-servers'
 import { type BlobActivity, trackBlobActivity } from '@/lib/transcode-upload'
+import { useLocalStorage } from './useLocalStorage'
 import { useFileUpload } from './useFileUpload'
 import { type BlobDescriptor, type Signer } from '@/lib/blossom-auth'
 import { nowInSecs } from '@/lib/utils'
@@ -217,6 +218,8 @@ export interface PublishSummary {
   fallbackUrls: string[]
 }
 
+export type UploadMode = 'auto' | 'original' | 'custom'
+
 export function useVideoUpload(
   initialDraft?: UploadDraft,
   onDraftChange?: (updates: Partial<UploadDraft>) => void
@@ -264,6 +267,8 @@ export function useVideoUpload(
   const publishIntentRef = useRef<{ intent: string; now: number } | null>(null)
   const [thumbnail, setThumbnail] = useState<File | null>(null)
   const [uploadInfo, setUploadInfo] = useState<UploadInfo>(initialUploadInfo)
+  const [uploadMode, setUploadMode] = useLocalStorage<UploadMode>('nostube_upload_mode', 'auto')
+  const [analysingFile, setAnalysingFile] = useState(false)
   const [uploadState, setUploadState] = useState<
     'initial' | 'transcoding' | 'uploading' | 'finished'
   >(
@@ -628,6 +633,8 @@ export function useVideoUpload(
     }
 
     const droppedFile = acceptedFiles[0]
+    lastTranscodeRequestRef.current = null
+    setAnalysingFile(true)
     clearBrowserTranscodeUpload(draftId)
     setUploadError(null)
     setBrowserTranscodeMode('replace')
@@ -664,12 +671,15 @@ export function useVideoUpload(
       })
     }
 
-    // Decide right away instead of asking first: files that need it start optimising with
-    // the recommended settings, small or already playable files go up as they are. Either
-    // way the progress rail offers "Adjust" to pick resolutions. Without WebCodecs (or
-    // when the probe fails) BrowserTranscodeStep keeps its explicit choice.
-    if (!isWebCodecsSupported()) return
+    // The manual path stops here. Only the settings form can start its job,
+    // including for small playable files and files shared into the installed app.
     try {
+      if (uploadMode === 'custom') return
+      if (uploadMode === 'original') {
+        await uploadOriginal(droppedFile, 'replace')
+        return
+      }
+      if (!isWebCodecsSupported()) return
       const meta = await probeTranscodeSource(droppedFile)
       if (!shouldAutoOptimise(meta)) {
         await uploadOriginal(droppedFile, 'replace')
@@ -679,6 +689,8 @@ export function useVideoUpload(
       if (variants.length > 0) startTranscodeJob(droppedFile, variants, meta, false, 'replace')
     } catch (error) {
       console.warn('[useVideoUpload] Auto-start failed:', error)
+    } finally {
+      setAnalysingFile(false)
     }
   }
 
@@ -768,6 +780,7 @@ export function useVideoUpload(
     activity?: BlobActivity
   ): Promise<VideoVariant> => {
     const result = await fileUpload.upload(fileToUpload, {
+      uploadDraftId: draftId,
       activity,
       onMirrorRetry: mergeRetriedMirrors,
     })
@@ -796,6 +809,7 @@ export function useVideoUpload(
 
       // One status entry for all transcoded variants of this source.
       activity = trackBlobActivity(file?.name ?? transcodedFiles[0]?.name ?? '', uploadSigner, {
+        uploadDraftId: draftId,
         onMirrorRetry: mergeRetriedMirrors,
       })
       const variants: VideoVariant[] = []
@@ -831,6 +845,7 @@ export function useVideoUpload(
       return
     }
 
+    lastTranscodeRequestRef.current = null
     setUploadState('uploading')
     setUploadError(null)
     setUploadProgress(null)
@@ -1416,6 +1431,9 @@ export function useVideoUpload(
     setThumbnail,
     uploadInfo,
     originalVideoInfo,
+    uploadMode,
+    setUploadMode,
+    analysingFile,
     uploadState,
     thumbnailBlob,
     thumbnailSource,

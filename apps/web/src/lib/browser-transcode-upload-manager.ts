@@ -24,6 +24,7 @@ import {
   updateBrowserTranscodeJob,
   upsertBrowserTranscodeJob,
 } from '@/lib/browser-transcode-job-storage'
+import { updateVariantProgress, transcodeFraction } from './transcode-progress'
 import { beginUploadWork } from '@/lib/active-work'
 
 const STORAGE_KEY = 'nostube_upload_drafts'
@@ -325,7 +326,10 @@ export async function startBrowserTranscodeUploadJob(options: BrowserTranscodeUp
   const controller = new AbortController()
   activeJobs.set(draftId, controller)
 
+  const isHls = variants.some(v => v.format === 'hls')
+  let rows = getVariantStates(variants)
   upsertBrowserTranscodeJob(draftId, {
+    sharedHlsProgress: isHls,
     status: 'queued',
     mode,
     keepOriginal,
@@ -333,13 +337,14 @@ export async function startBrowserTranscodeUploadJob(options: BrowserTranscodeUp
     sourceSize: file.size,
     startedAt: Date.now(),
     updatedAt: Date.now(),
-    variants: getVariantStates(variants),
+    variants: rows,
     message: 'Browser transcode queued.',
   })
 
   // One status entry for the whole job: local transcode, every upload and every mirror.
   const activity = trackBlobActivity(file.name, signer, {
     phase: 'preparing',
+    uploadDraftId: draftId,
     cancel: () => cancelBrowserTranscodeUpload(draftId),
     onMirrorRetry,
   })
@@ -352,49 +357,32 @@ export async function startBrowserTranscodeUploadJob(options: BrowserTranscodeUp
       message: 'Transcoding video in background...',
     }))
 
-    const isHls = variants.some(v => v.format === 'hls')
     console.log('[BrowserTranscodeUploadManager] Starting job:', { isHls, variants, keepOriginal })
 
     let lastProgressTime = 0
-    const throttledUpdateProgress = throttle((progress: number) => {
-      updateBrowserState(draftId, state => {
-        // A flush that fires after the job moved on (uploading, failed, cancelled) must not
-        // pull the status back to "transcoding": that hid a failed job behind a spinner.
-        if (state.status !== 'transcoding') return state
-        return {
-          ...state,
-          updatedAt: Date.now(),
-          variants: state.variants.map(v => ({
-            ...v,
-            progress,
-            status: 'active',
-          })),
-        }
-      })
-    }, 500)
-
+    let lastIndex = -1
     const transcodedFiles =
       variants.length > 0
         ? await runBrowserTranscodeJob(
             file,
             variants,
             sourceMeta,
-            ({ progress }) => {
+            ({ variantIndex, progress }) => {
               const now = Date.now()
-              if (now - lastProgressTime > 500 || progress === 1) {
-                lastProgressTime = now
-                // Synchronous, so a late throttled flush can't overwrite later upload counters.
-                activity.set({ completed: Math.round(progress * 100), total: 100 })
-                throttledUpdateProgress(progress)
-              }
+              if (lastIndex === variantIndex && now - lastProgressTime < 300 && progress !== 1)
+                return
+              lastProgressTime = now
+              lastIndex = variantIndex
+              rows = updateVariantProgress(rows, variantIndex, progress, isHls)
+              activity.set({ completed: Math.round(transcodeFraction(rows) * 100), total: 100 })
+              updateBrowserState(draftId, state => ({ ...state, updatedAt: now, variants: rows }))
             },
             (variantIndex, message) => {
+              rows = rows.map((row, i) => (i === variantIndex ? { ...row, status: 'error' } : row))
               updateBrowserState(draftId, state => ({
                 ...state,
                 updatedAt: Date.now(),
-                variants: state.variants.map((variant, index) =>
-                  index === variantIndex ? { ...variant, status: 'error' } : variant
-                ),
+                variants: rows,
                 message,
               }))
             },
@@ -407,15 +395,12 @@ export async function startBrowserTranscodeUploadJob(options: BrowserTranscodeUp
       transcodedFiles instanceof Map ? 'Map' : 'Array'
     )
 
+    rows = updateVariantProgress(rows, rows.length - 1, 1, isHls)
     updateBrowserState(draftId, state => ({
       ...state,
       status: 'uploading',
       updatedAt: Date.now(),
-      variants: state.variants.map(variant =>
-        variant.status === 'active' || variant.status === 'pending'
-          ? { ...variant, progress: 1, status: 'done' }
-          : variant
-      ),
+      variants: rows,
       message: 'Uploading transcoded videos...',
     }))
 
@@ -974,11 +959,7 @@ export async function startBrowserTranscodeUploadJob(options: BrowserTranscodeUp
         startedAt: getBrowserTranscodeJob(draftId)?.state.startedAt ?? Date.now(),
         updatedAt: Date.now(),
         completedAt: Date.now(),
-        variants: getVariantStates(variants).map(variant => ({
-          ...variant,
-          progress: 1,
-          status: 'done',
-        })),
+        variants: rows,
         message: 'Browser transcode and upload complete.',
       },
       videos

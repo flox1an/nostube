@@ -9,20 +9,24 @@ import type { VideoVariant } from '@/lib/video-processing'
 import type { BrowserTranscodeState, OriginalVideoInfo } from '@/types/upload-draft'
 import type { TranscodeStatus } from '@/hooks/useDvmTranscodeManager'
 import type { ChunkedUploadProgress } from '@/lib/blossom-upload'
-import type { UploadInfo } from '@/hooks/useVideoUpload'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@nostube/widgets/components/select'
+import type { UploadInfo, UploadMode } from '@/hooks/useVideoUpload'
 import type { BrowserTranscodeVariant, TranscodeSourceMeta } from '@nostube/core/video-transcode'
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
-}
+import { StorageSummary } from './StorageSummary'
+import { hostOf } from '@/lib/blossom-servers'
 
 export interface UploadSourceScreenProps {
   /** Pro mode: the video settings start open. */
   pro?: boolean
+  uploadMode: UploadMode
+  setUploadMode: (mode: UploadMode) => void
+  analysingFile?: boolean
   draftId: string
   file: File | null
   videoUrl: string
@@ -73,6 +77,9 @@ export function UploadSourceScreen({
   originalVideoInfo,
   deletingIndex,
   hasHlsVideo,
+  uploadMode,
+  setUploadMode,
+  analysingFile,
   servers,
   serverCount = servers.length,
   onFileDrop,
@@ -148,15 +155,26 @@ export function UploadSourceScreen({
   // ── State 2: file selected, analyzing (BrowserTranscodeStep) ──────────────
   if (file && uploadState === 'transcoding' && !browserTranscodeState) {
     return (
-      <BrowserTranscodeStep
-        pro={pro}
-        file={file}
-        backgroundState={undefined}
-        onStartBackground={onStartBackground}
-        onCancelBackground={onCancelBackground}
-        onComplete={onBrowserTranscodeComplete}
-        onSkip={onBrowserTranscodeSkip}
-      />
+      <div className="space-y-3">
+        <div>
+          <p className="text-sm font-medium wrap-anywhere">{file.name}</p>
+          <StorageSummary servers={servers} />
+        </div>
+        {analysingFile ? (
+          <p role="status">{t('upload.browserTranscode.analyzing')}</p>
+        ) : (
+          <BrowserTranscodeStep
+            pro={pro}
+            manual={uploadMode === 'custom'}
+            file={file}
+            backgroundState={undefined}
+            onStartBackground={onStartBackground}
+            onCancelBackground={onCancelBackground}
+            onComplete={onBrowserTranscodeComplete}
+            onSkip={onBrowserTranscodeSkip}
+          />
+        )}
+      </div>
     )
   }
 
@@ -186,7 +204,35 @@ export function UploadSourceScreen({
       )}
 
       {inputMethod === 'file' ? (
-        <FileDropzone onDrop={onFileDrop} accept={{ 'video/*': [] }} selectedFile={file} />
+        <>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            <div className="space-y-1">
+              <label htmlFor="upload-mode" className="text-sm font-medium">
+                {t('upload.mode.title')}
+              </label>
+              <p id="upload-mode-hint" className="text-sm text-muted-foreground" aria-live="polite">
+                {t('upload.mode.' + uploadMode + 'Hint')}
+              </p>
+            </div>
+            <Select value={uploadMode} onValueChange={value => setUploadMode(value as UploadMode)}>
+              <SelectTrigger
+                id="upload-mode"
+                aria-describedby="upload-mode-hint"
+                className="sm:w-64 shrink-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(['auto', 'original', 'custom'] as const).map(mode => (
+                  <SelectItem key={mode} value={mode}>
+                    {t('upload.mode.' + mode)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <FileDropzone onDrop={onFileDrop} accept={{ 'video/*': [] }} selectedFile={file} />
+        </>
       ) : (
         <UrlInputSection
           videoUrl={videoUrl}

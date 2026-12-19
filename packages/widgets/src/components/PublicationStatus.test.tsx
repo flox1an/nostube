@@ -54,7 +54,7 @@ it('stays closed while slow, then opens once a result is partial, keeping focus'
   })
   const trigger = screen.getByRole('button', { name: /Publishing activity/ })
   expect(trigger).toHaveTextContent('1/2')
-  expect(trigger).toHaveClass('text-destructive')
+  expect(trigger).not.toHaveClass('text-destructive')
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => {
     updatePublication(id, {
@@ -65,6 +65,7 @@ it('stays closed while slow, then opens once a result is partial, keeping focus'
       ],
     })
   })
+  expect(trigger).toHaveClass('text-destructive')
   expect(screen.getByRole('dialog')).toBeVisible()
   expect(screen.getByText('wss://slow.example')).toBeVisible()
   expect(screen.getByText('No confirmation in time')).toBeVisible()
@@ -120,6 +121,7 @@ it('updates the total across publications and retries failed targets from the dr
   })
   const trigger = screen.getByRole('button', { name: /Publishing activity/ })
   expect(trigger).toHaveTextContent('1/2')
+  expect(trigger).toHaveClass('text-destructive')
   // The failed result already opened the dropdown.
   expect(screen.getByRole('dialog')).toBeVisible()
   await act(async () => {

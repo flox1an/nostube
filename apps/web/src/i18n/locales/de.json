@@ -312,6 +312,19 @@
     "debugInfoDescription": "Technische Details zu diesem Video-Event, Relays und Blossom-Servern"
   },
   "upload": {
+    "subtitles": { "title": "Untertitel" },
+    "schedule": { "title": "Zeitplan und Sichtbarkeit" },
+    "attribution": { "title": "Namensnennung" },
+
+    "mode": {
+      "title": "Videoverarbeitung",
+      "auto": "Automatisch (empfohlen)",
+      "original": "Original hochladen",
+      "custom": "Eigene Einstellungen",
+      "autoHint": "Nostube optimiert das Video bei Bedarf und startet den Upload nach der Auswahl.",
+      "originalHint": "Die gewählte Datei wird direkt und unverändert hochgeladen.",
+      "customHint": "Nach der Dateiauswahl prüfst du Format und Auflösungen. Der Upload wartet auf deinen Start."
+    },
     "reloadDeferred": "Neue Version verfügbar – nach dem Upload neu laden",
     "reloadNow": "Jetzt neu laden",
     "title": "Video hochladen",
@@ -479,16 +492,38 @@
       "waiting": "Wartend"
     },
     "browserTranscode": {
-      "analyzing": "Analysing video...",
-      "title": "Optimise for Nostr",
+      "remember": "Einstellungen auf diesem Gerät merken",
+      "qualityPreset": "Qualität",
+      "quality": {
+        "compact": "Kompakt",
+        "balanced": "Ausgewogen",
+        "high-motion": "Viel Bewegung"
+      },
+      "qualityHint": "Für schnelle Bewegungen hilft eine höhere Bitrate. Die Dateien werden größer.",
+      "description": {
+        "upload-only": "Lädt die Datei unverändert hoch.",
+        "mp4": "Erstellt eine MP4-Datei je Auflösung.",
+        "hls": "Passt die Wiedergabe an die Verbindung an."
+      },
+      "experimental": "HLS (experimentell)",
+      "format": "Ausgabeformat",
+      "resolutions": "Auflösungen",
+      "sourceOriginal": "Original",
+      "estimatedSize": "Geschätzte Größe {{size}}",
+      "advancedSettings": "Erweiterte Videoeinstellungen",
+      "summaryLine": "{{format}} · {{resolutions}} · {{quality}}",
+      "summaryUploadOnly": "Original unverändert hochladen",
+
+      "analyzing": "Video wird im Browser geprüft …",
+      "title": "Video optimieren",
       "recommendFull": "Your video needs conversion for Nostr compatibility (wrong container or codec).",
       "recommendBitrate": "Your video is well-encoded but at {{bitrate}} Mbps - a re-encode will reduce file size significantly.",
       "recommendNone": "Your video is already optimised - only creating the 480p fallback.",
-      "optimiseUpload": "Optimise & Upload",
-      "uploadOriginal": "Upload original",
-      "transcoding": "Optimising video...",
-      "cancel": "Cancel",
-      "errorTitle": "Transcode failed",
+      "optimiseUpload": "Optimieren und hochladen",
+      "uploadOriginal": "Original hochladen",
+      "transcoding": "Video wird optimiert …",
+      "cancel": "Abbrechen",
+      "errorTitle": "Optimierung fehlgeschlagen",
       "uploadOriginalOnly": "Nur hochladen",
       "generateHls": "HLS generieren und hochladen",
       "backgroundUploading": "Optimiere Video und lade hoch...",
@@ -498,7 +533,7 @@
     },
     "screen": {
       "source": {
-        "title": "Upload video",
+        "title": "Video hochladen",
         "description": "Choose file upload or URL to start"
       },
       "details": {
@@ -516,9 +551,29 @@
       "jobRunning": "Die Verarbeitung läuft im Hintergrund — auf dem Detail-Bildschirm verwalten"
     },
     "rail": {
+      "variant": {
+        "pending": "Wartet",
+        "done": "Fertig",
+        "error": "Fehlgeschlagen"
+      },
+      "copies_one": "1 Kopie",
+      "copies_other": "{{count}} Kopien",
+      "copiesPending_one": "1 Kopie offen",
+      "copiesPending_other": "{{count}} Kopien offen",
+      "moreServers_one": "1 weiterer Server",
+      "moreServers_other": "{{count}} weitere Server",
+      "plannedHost": "Geplant",
+      "ready": "Bereit",
+      "planned": "Speicherziel",
+      "copying": "Kopien werden erstellt",
+      "waiting": "Warte auf Serverbestätigung",
+      "finalising": "Upload wird abgeschlossen",
+      "stored": "Gespeichert auf {{hosts}}",
+      "manage": "Dateien und Auflösungen verwalten",
+
       "queued": "Wartet...",
-      "transcoding": "Verarbeitung...",
-      "uploading": "Lade hoch...",
+      "transcoding": "Optimierung im Browser",
+      "uploading": "Upload läuft",
       "complete": "Fertig",
       "error": "Verarbeitung fehlgeschlagen",
       "cancelled": "Verarbeitung abgebrochen",
@@ -531,7 +586,7 @@
       "eta": "Voraussichtlich {{eta}}",
       "adjust": "Anpassen",
       "adjustConfirmBody": "Der Upload läuft bereits. Einstellungen ändern und neu starten?",
-      "keepOpen": "Lass diesen Tab offen, bis alles fertig ist. Dein Signer fragt eventuell nach einer Bestätigung.",
+      "keepOpen": "Lass den Tab offen. Eventuell musst du den Upload bestätigen.",
       "adjustConfirmProcessing": "Die Verarbeitung läuft schon. Einstellungen ändern und neu starten?",
       "uploadFailed": "Upload fehlgeschlagen",
       "uploadingUnchanged": "Wird unverändert hochgeladen..."
@@ -627,7 +682,7 @@
     "proMode": "Alle Optionen zeigen",
     "panel": {
       "videoFailed": "Upload fehlgeschlagen",
-      "signerHint": "Dein Signer bittet dich, die Veröffentlichung zu bestätigen.",
+      "signerHint": "Beim Veröffentlichen signierst du den Beitrag mit deinem Nostr-Konto.",
       "noRelayConfirmed": "Video und Vorschaubild sind hochgeladen und bleiben in diesem Entwurf. Veröffentlichung fehlgeschlagen: Kein Relay hat das Event bestätigt. Details stehen im Veröffentlichungsstatus; versuche es erneut.",
       "publishFailed": "Veröffentlichung fehlgeschlagen: {{error}}",
       "previewTitle": "So erscheint es auf nostube"

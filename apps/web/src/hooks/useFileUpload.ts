@@ -19,6 +19,7 @@ interface FileUploadResult {
 }
 
 interface UploadCallOptions {
+  uploadDraftId?: string
   /** Report into the caller's activity (several files, one operation) instead of a new one. */
   activity?: BlobActivity
   /** Enables retrying failed mirrors later; receives the copies the retry placed. */
@@ -61,6 +62,7 @@ export function useFileUpload(options: FileUploadOptions): UseFileUploadReturn {
       const activity =
         callOptions.activity ??
         trackBlobActivity(file.name, signer, {
+          uploadDraftId: callOptions.uploadDraftId,
           cancel: () => controller.abort(),
           onMirrorRetry: callOptions.onMirrorRetry,
         })

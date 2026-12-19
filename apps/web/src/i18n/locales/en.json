@@ -336,6 +336,15 @@
     "debugInfoDescription": "Technical details about this video event, relays, and blossom servers"
   },
   "upload": {
+    "mode": {
+      "title": "Video processing",
+      "auto": "Automatic (recommended)",
+      "original": "Upload original",
+      "custom": "Custom settings",
+      "autoHint": "Nostube optimises the video if needed and starts uploading after selection.",
+      "originalHint": "Your file uploads immediately without conversion.",
+      "customHint": "Choose the format and resolutions after selecting a file. Upload waits for your confirmation."
+    },
     "reloadDeferred": "New version available – reload after the upload",
     "reloadNow": "Reload now",
     "title": "Upload Video",
@@ -503,6 +512,18 @@
       "waiting": "Waiting"
     },
     "browserTranscode": {
+      "remember": "Remember settings on this device",
+      "quality": {
+        "compact": "Compact",
+        "balanced": "Balanced",
+        "high-motion": "High motion"
+      },
+      "qualityHint": "Higher bitrates help with fast motion and increase file size.",
+      "description": {
+        "upload-only": "Uploads the file unchanged.",
+        "mp4": "Creates one MP4 file per resolution.",
+        "hls": "Adapts playback to the connection."
+      },
       "analyzing": "Analysing video...",
       "title": "Optimise for Nostr",
       "recommendFull": "Your video needs conversion for Nostr compatibility (wrong container or codec).",
@@ -540,8 +561,28 @@
       "jobRunning": "Processing continues in the background — manage it on the Details screen"
     },
     "rail": {
+      "variant": {
+        "pending": "Waiting",
+        "done": "Done",
+        "error": "Failed"
+      },
+      "copies_one": "1 copy",
+      "copies_other": "{{count}} copies",
+      "copiesPending_one": "1 copy pending",
+      "copiesPending_other": "{{count}} copies pending",
+      "moreServers_one": "1 more server",
+      "moreServers_other": "{{count}} more servers",
+      "plannedHost": "Planned",
+      "ready": "Ready",
+      "planned": "Planned storage",
+      "copying": "Copying to other servers",
+      "waiting": "Waiting for server confirmation",
+      "finalising": "Finishing upload",
+      "stored": "Stored on {{hosts}}",
+      "manage": "Manage files and resolutions",
+
       "queued": "Queued...",
-      "transcoding": "Processing...",
+      "transcoding": "Optimising in your browser",
       "uploading": "Uploading...",
       "complete": "Complete",
       "error": "Processing failed",

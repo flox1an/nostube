@@ -21,6 +21,8 @@ const baseState: BrowserTranscodeState = {
 
 function makeProps(overrides: Partial<UploadSourceScreenProps> = {}): UploadSourceScreenProps {
   return {
+    uploadMode: 'auto',
+    setUploadMode: noop,
     servers: ['https://blossom.example'],
     draftId: 'draft-1',
     file: null,
@@ -60,6 +62,18 @@ function renderScreen(overrides: Partial<UploadSourceScreenProps> = {}) {
 }
 
 describe('UploadSourceScreen recovery states', () => {
+  it('keeps the host visible without offering manual start during automatic analysis', () => {
+    renderScreen({
+      file: new File(['test'], 'clip.mp4'),
+      analysingFile: true,
+      uploadState: 'transcoding',
+    })
+    expect(screen.getByText('clip.mp4')).toBeInTheDocument()
+    expect(screen.getByText(/blossom.example/)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('locks source selection and shows running copy for a genuinely active job', () => {
     renderScreen({ browserTranscodeState: baseState })
 

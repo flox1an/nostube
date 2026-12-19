@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrowserTranscodeStep } from './BrowserTranscodeStep'
 import type { TranscodeSourceMeta, ResolutionOption } from '@nostube/core/video-transcode'
 
@@ -86,5 +86,58 @@ describe('BrowserTranscodeStep recommended-defaults flow', () => {
     expect(screen.getByText('Output format')).toBeInTheDocument()
     expect(screen.getByText('Quality preset')).toBeInTheDocument()
     expect(screen.getByText('Resolutions')).toBeInTheDocument()
+  })
+})
+
+describe('custom video settings', () => {
+  const key = 'nostube_transcode_preferences'
+  afterEach(() => localStorage.removeItem(key))
+
+  function openSettings(format: string) {
+    mockWaitingState()
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        format,
+        heights: [2160, 1080, 480],
+        quality: 'compact',
+        keepOriginal: false,
+      })
+    )
+    const start = vi.fn().mockResolvedValue(undefined)
+    const skip = vi.fn()
+    render(
+      <BrowserTranscodeStep
+        manual
+        file={file}
+        onStartBackground={start}
+        onComplete={vi.fn()}
+        onSkip={skip}
+      />
+    )
+    expect(screen.getByText('Output format')).toBeInTheDocument()
+    expect(start).not.toHaveBeenCalled()
+    expect(skip).not.toHaveBeenCalled()
+    return start
+  }
+
+  it('waits for confirmation and keeps unavailable preferences for larger sources', () => {
+    const start = openSettings('mp4')
+    expect(screen.getByText('Compact')).toHaveAttribute('data-state', 'on')
+    fireEvent.click(screen.getByRole('button', { name: /optimise & upload/i }))
+    expect(start.mock.calls[0][0]).toMatchObject([{ targetHeight: 1080 }, { targetHeight: 480 }])
+    expect(JSON.parse(localStorage.getItem(key)!).heights).toEqual([2160, 1080, 480])
+  })
+
+  it('offers the HLS source once and lets users forget the settings', () => {
+    const start = openSettings('hls')
+    expect(screen.getAllByText(/1080p/)).toHaveLength(1)
+    fireEvent.click(screen.getByRole('checkbox', { name: /remember settings/i }))
+    fireEvent.click(screen.getByRole('button', { name: /generate hls & upload/i }))
+    expect(start.mock.calls[0][0]).toMatchObject([
+      { targetHeight: 1080, passthrough: true },
+      { targetHeight: 480 },
+    ])
+    expect(JSON.parse(localStorage.getItem(key)!)).toBeNull()
   })
 })

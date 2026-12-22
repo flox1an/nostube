@@ -6,7 +6,7 @@ Nostube is one repository with npm workspaces and a Rust server ([ADR 0004](http
 
 | Path               | Package            | What it is                                                                                                                                  |
 | ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`         | `nostube`          | The web app behind nostu.be, the embed player, a Node server for the oEmbed and playlist APIs, and the Tauri desktop wrapper                |
+| `apps/web`         | `nostube`          | The web app behind nostu.be, the embed player, and a Node server for the oEmbed and playlist APIs                                          |
 | `apps/server`      | (Cargo)            | Nostube Server: the self-hosted Rust server with relay, Blossom (Almond) and admin API. It embeds the site, the Studio and the embed player |
 | `apps/site`        | `@nostube/site`    | The creator homepage the server serves; reads `/api/config`                                                                                 |
 | `apps/studio`      | `@nostube/studio`  | The server's admin interface, served under `/studio/`                                                                                       |
@@ -148,9 +148,9 @@ npm run docs:dev
 
 The web app also has `npm run typecheck`, `npm run format` and `npm run format:check`. A pre-commit hook (Husky, installed by `npm ci`) runs lint-staged and the web, core, widgets and site checks.
 
-## Desktop releases
+## Desktop app
 
-The desktop release workflow runs only when a version tag matching `v*.*.*` is pushed. It builds a GitHub Release from that tag with macOS DMGs (Apple Silicon and Intel), a Windows x64 NSIS installer and a Linux x64 AppImage and Debian package. macOS builds are ad-hoc signed (`signingIdentity: "-"`), not signed with an Apple Developer ID or notarized.
+The native desktop client for macOS, Linux and Windows is maintained separately in [flox1an/nostube-desktop](https://github.com/flox1an/nostube-desktop). See its [installation guide](https://flox1an.github.io/nostube-desktop/guide/installation) for prebuilt artifacts, platform requirements and building from source. It is not part of this repository.
 
 ## Contributing
 

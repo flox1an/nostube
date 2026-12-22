@@ -20,24 +20,6 @@ import { Button } from '@nostube/widgets/components/button'
 import { useTranslation } from 'react-i18next'
 import { buildProfileUrlFromPubkey } from '@/lib/nprofile'
 
-import { invoke, isTauri } from '@tauri-apps/api/core'
-import { useState } from 'react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@nostube/widgets/components/alert-dialog'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@nostube/widgets/components/dialog'
 function AccountSwitchItem({ account, onClick }: { account: IAccount; onClick: () => void }) {
   const accountProfile = useProfile({ pubkey: account.pubkey })
   const displayName = getDisplayName(accountProfile)
@@ -66,8 +48,6 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount?: () => void })
   const accountManager = useAccountManager()
   const profile = useProfile(activeAccount ? { pubkey: activeAccount?.pubkey } : undefined)
   const navigate = useNavigate()
-  const [removeOpen, setRemoveOpen] = useState(false)
-  const [recoveredCredential, setRecoveredCredential] = useState<string | null>(null)
 
   if (!activeAccount || !accountManager) return null
 
@@ -77,10 +57,6 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount?: () => void })
 
   const handleSwitchAccount = (account: typeof activeAccount) => {
     if (!account || !accountManager) return
-    if (isTauri()) {
-      void invoke('desktop_unlock_account', { pubkey: account.pubkey })
-      return
-    }
     accountManager.setActive(account)
     saveActiveAccount(account.pubkey)
   }
@@ -90,26 +66,6 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount?: () => void })
       accountManager.removeAccount(account)
       removeAccountFromStorage(account.pubkey)
     }
-  }
-
-  const lockDesktopAccount = () => {
-    if (isTauri()) {
-      void invoke('desktop_lock_account')
-      return
-    }
-    handleRemoveAccount(activeAccount)
-  }
-
-  const removeDesktopAccount = () => {
-    void invoke('desktop_remove_account', { pubkey: activeAccount.pubkey }).finally(() =>
-      setRemoveOpen(false)
-    )
-  }
-
-  const exportDesktopAccount = () => {
-    void invoke<string>('desktop_export_credential', { pubkey: activeAccount.pubkey }).then(
-      setRecoveredCredential
-    )
   }
 
   return (
@@ -194,28 +150,15 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount?: () => void })
             </DropdownMenuItem>
           )}
 
-          {isTauri() && (
-            <>
-              <DropdownMenuItem onClick={exportDesktopAccount}>Recover credential</DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setRemoveOpen(true)}
-                className="text-red-500 focus:text-red-500"
-              >
-                Remove from this device
-              </DropdownMenuItem>
-            </>
-          )}
           <DropdownMenuItem
             onClick={() => {
-              lockDesktopAccount()
-              if (!isTauri()) {
-                // If there are other accounts, switch to the first one
-                if (otherAccounts.length > 0 && accountManager) {
-                  accountManager.setActive(otherAccounts[0])
-                  saveActiveAccount(otherAccounts[0].pubkey)
-                } else {
-                  saveActiveAccount(null)
-                }
+              handleRemoveAccount(activeAccount)
+              // If there are other accounts, switch to the first one
+              if (otherAccounts.length > 0 && accountManager) {
+                accountManager.setActive(otherAccounts[0])
+                saveActiveAccount(otherAccounts[0].pubkey)
+              } else {
+                saveActiveAccount(null)
               }
             }}
             className="flex items-center gap-2 cursor-pointer p-2 rounded-md text-red-500 focus:text-red-500"
@@ -225,32 +168,6 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount?: () => void })
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove this account from this device?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The Keychain credential and public desktop-account metadata will be deleted. Other
-              accounts stay available.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={removeDesktopAccount}>Remove account</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <Dialog
-        open={recoveredCredential !== null}
-        onOpenChange={open => !open && setRecoveredCredential(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Recovered credential</DialogTitle>
-          </DialogHeader>
-          <p className="break-all font-mono text-sm">{recoveredCredential}</p>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

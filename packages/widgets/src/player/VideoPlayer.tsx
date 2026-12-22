@@ -25,7 +25,6 @@ import { PlayerDebugOverlay } from './PlayerDebugOverlay'
 import { PLAYBACK_SPEEDS } from './SettingsMenu'
 import { PlayPauseOverlay } from '../components/PlayPauseOverlay'
 import { blurHashToDataURL } from '@nostube/core/blurhashDataURL'
-import { useDesktopPlayerControls, usePlatform } from '../platform'
 import type { VideoChapter } from '@nostube/core/video-chapters'
 import { HLS_CAST_CONTENT_TYPE, resolveCastSource } from '@nostube/core/cast-source'
 import { useCasting } from './casting/useCasting'
@@ -153,8 +152,6 @@ export const VideoPlayer = React.memo(function VideoPlayer({
   }, [])
   const userInitiatedRef = useRef(false)
   const isMobile = useIsMobile()
-  const desktopPlayerControls = useDesktopPlayerControls()
-  const { nativeWindow } = usePlatform()
   const baseMime = mime.split(';')[0]?.trim().toLowerCase() ?? ''
   const isAudioOnly = mediaType === 'audio' || baseMime.startsWith('audio/')
   const effectiveCinemaMode = isAudioOnly ? false : cinemaMode
@@ -367,8 +364,6 @@ export const VideoPlayer = React.memo(function VideoPlayer({
   const casting = useCasting({
     videoRef,
     source: castSource,
-    // The desktop shell's webview has no Cast support.
-    googleCastEnabled: !nativeWindow,
   })
   // During a Google Cast session the receiver is the player; the controls drive it.
   const { remote } = casting
@@ -801,18 +796,6 @@ export const VideoPlayer = React.memo(function VideoPlayer({
   }, [])
 
   const enterFullscreen = useCallback(async () => {
-    if (nativeWindow) {
-      try {
-        await nativeWindow.setFullscreen(true)
-        setIsFullscreen(true)
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          console.log('Native fullscreen error:', err)
-        }
-      }
-      return
-    }
-
     const container = containerRef.current
     const video = videoRef.current
     if (!container || document.fullscreenElement) return
@@ -840,21 +823,9 @@ export const VideoPlayer = React.memo(function VideoPlayer({
         console.log('Fullscreen error:', err)
       }
     }
-  }, [nativeWindow])
+  }, [])
 
   const exitFullscreen = useCallback(async () => {
-    if (nativeWindow) {
-      try {
-        await nativeWindow.setFullscreen(false)
-        setIsFullscreen(false)
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          console.log('Native fullscreen exit error:', err)
-        }
-      }
-      return
-    }
-
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen()
@@ -872,22 +843,13 @@ export const VideoPlayer = React.memo(function VideoPlayer({
         console.log('Exit fullscreen error:', err)
       }
     }
-  }, [nativeWindow])
+  }, [])
 
   const toggleFullscreen = useCallback(async () => {
     if (rotationFullscreen) {
       setRotationFullscreen(false)
       return
     }
-    if (nativeWindow) {
-      if (await nativeWindow.isFullscreen()) {
-        await exitFullscreen()
-      } else {
-        await enterFullscreen()
-      }
-      return
-    }
-
     const videoEl = videoRef.current as HTMLMediaElement & {
       webkitDisplayingFullscreen?: boolean
     }
@@ -896,7 +858,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
     } else {
       await enterFullscreen()
     }
-  }, [enterFullscreen, exitFullscreen, nativeWindow, rotationFullscreen])
+  }, [enterFullscreen, exitFullscreen, rotationFullscreen])
 
   // Rotation is not a user gesture, so browsers can reject requestFullscreen().
   useEffect(() => {
@@ -906,7 +868,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
     const handleOrientationChange = () => {
       const video = videoRef.current
       if (orientation.matches && video && !video.paused) {
-        if (nativeWindow || !containerRef.current?.requestFullscreen) {
+        if (!containerRef.current?.requestFullscreen) {
           void enterFullscreen()
         } else if (!document.fullscreenElement) {
           setRotationFullscreen(true)
@@ -918,7 +880,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
     }
     orientation.addEventListener('change', handleOrientationChange)
     return () => orientation.removeEventListener('change', handleOrientationChange)
-  }, [isMobile, isAudioOnly, nativeWindow, enterFullscreen, exitFullscreen])
+  }, [isMobile, isAudioOnly, enterFullscreen, exitFullscreen])
 
   useEffect(() => {
     if (!rotationFullscreen) return
@@ -1167,11 +1129,7 @@ export const VideoPlayer = React.memo(function VideoPlayer({
         case 't':
         case 'T':
           e.preventDefault()
-          if (desktopPlayerControls) {
-            desktopPlayerControls.toggleInspector()
-          } else {
-            onToggleCinemaMode?.()
-          }
+          onToggleCinemaMode?.()
           break
         case 'd':
         case 'D':
@@ -1205,7 +1163,6 @@ export const VideoPlayer = React.memo(function VideoPlayer({
     toggleFullscreen,
     togglePip,
     toggleCaptions,
-    desktopPlayerControls,
     onToggleCinemaMode,
     onPreviousTrack,
     onNextTrack,
@@ -1503,10 +1460,8 @@ export const VideoPlayer = React.memo(function VideoPlayer({
           onSubtitleChange={handleSubtitleChange}
           isPipSupported={showPipButton}
           onTogglePip={togglePip}
-          cinemaMode={desktopPlayerControls ? false : effectiveCinemaMode}
-          onToggleCinemaMode={desktopPlayerControls || isAudioOnly ? undefined : onToggleCinemaMode}
-          isSidebarOpen={desktopPlayerControls?.isInspectorOpen}
-          onToggleSidebar={desktopPlayerControls?.toggleInspector}
+          cinemaMode={effectiveCinemaMode}
+          onToggleCinemaMode={isAudioOnly ? undefined : onToggleCinemaMode}
           isFullscreen={isFullscreen}
           onToggleFullscreen={toggleFullscreen}
           eventId={eventId}

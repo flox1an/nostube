@@ -50,8 +50,6 @@ const LikedVideosPage = named(() => import('./pages/LikedVideosPage'), 'LikedVid
 const VideoPage = named(() => import('./pages/VideoPage'), 'VideoPage')
 const LivePage = named(() => import('./pages/LivePage'), 'LivePage')
 const LiveStreamPage = named(() => import('./pages/LiveStreamPage'), 'LiveStreamPage')
-const DesktopPlayerPage = named(() => import('./pages/DesktopPlayerPage'), 'DesktopPlayerPage')
-const DesktopAuthPage = named(() => import('./pages/DesktopAuthPage'), 'DesktopAuthPage')
 const AuthorPage = named(() => import('./pages/AuthorPage'), 'AuthorPage')
 const HashtagPage = named(() => import('./pages/HashtagPage'), 'HashtagPage')
 const CategoryPage = named(() => import('./pages/CategoryPage'), 'CategoryPage')
@@ -158,11 +156,6 @@ export function AppRouter() {
             {/* NIP-89 handler URL `https://nostu.be/<nip19>`: redirects by kind. Static routes win. */}
             <Route path="/:nip19" element={page(<NostrHandlerPage />, null)} />
           </Route>
-          <Route
-            path="/desktop/player/:nevent"
-            element={page(<DesktopPlayerPage />, VideoPageLoader)}
-          />
-          <Route path="/desktop/auth" element={page(<DesktopAuthPage />)} />
           <Route path="/short/:nevent" element={page(<ShortsVideoPage />, ShortsVideoPageLoader)} />
           <Route path="*" element={page(<NotFound />, NotFoundLoader)} />
         </Routes>

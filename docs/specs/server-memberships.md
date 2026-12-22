@@ -270,7 +270,7 @@ Zum Review. Jeder Punkt mit Optionen und Empfehlung; **E** = braucht eine Entsch
 
 7. **Cookie und fremde Origins.** Der Key-URI ist absolut auf unserem Origin. Wird die Playlist von einem fremden Blossom-Mirror oder in einem Embed auf einer fremden Seite geladen, ist der Key-Request cross-origin; Third-Party-Cookies sind in Safari und zunehmend in Chrome blockiert. Optionen: Abspielen gesperrter Inhalte nur auf dem eigenen Origin; kurzlebiges Bearer-Token, das der Player nach Login holt und per hls.js `xhrSetup` mitsendet (CORS nötig). Empfehlung: zuerst nur eigener Origin.
 
-8. **Player-Kompatibilität.** **[Annahme]** AES-128 mit fMP4-Segmenten in hls.js, Cookie beim Key-Request im nativen iOS-Player, Verhalten der Desktop-App (Tauri) sind zu prüfen. Fallback: `.ts`-Segmente für gesperrte Beiträge.
+8. **Player-Kompatibilität.** **[Annahme]** AES-128 mit fMP4-Segmenten in hls.js, Cookie beim Key-Request im nativen iOS-Player, Verhalten der Desktop-App sind zu prüfen. Fallback: `.ts`-Segmente für gesperrte Beiträge.
 
 9. **Untertitel und Vorschaubilder.** WebVTT-Segmente sind in HLS AES-128 nicht vorgesehen **[Annahme]**. Optionen: Untertitel offen lassen; als Chiffrat-Blob und im Client entschlüsseln. Empfehlung: offen lassen, als Teil des Teasers dokumentieren. Storyboard-/Seek-Thumbnails ebenso.
 

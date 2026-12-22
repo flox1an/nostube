@@ -1,5 +1,3 @@
-import { DesktopVideoLink } from '@/desktop/DesktopVideoLink'
-import { useDesktopWindowCoordinator } from '@/desktop/useDesktopWindowCoordinator'
 import { Link } from 'react-router-dom'
 import { UserAvatar } from '@nostube/widgets/components/UserAvatar'
 import { Badge } from '@nostube/widgets/components/badge'
@@ -8,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@nostube/widgets/components
 import { AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useImageCascade } from '@nostube/widgets/hooks/useImageCascade'
-import { buildDesktopPlayerUrl, buildVideoUrl } from '@/utils/video-utils'
+import { buildVideoUrl } from '@/utils/video-utils'
 import { useProfile } from '@/hooks'
 
 interface PlaylistVideoItem {
@@ -24,15 +22,13 @@ interface PlaylistVideoItemProps {
   item: PlaylistVideoItem
   isActive: boolean
   href: string
-  desktopRoute: string
 }
 
 // Component for rendering individual playlist video item with author info
-const PlaylistVideoItem = ({ item, isActive, href, desktopRoute }: PlaylistVideoItemProps) => {
+const PlaylistVideoItem = ({ item, isActive, href }: PlaylistVideoItemProps) => {
   const metadata = useProfile(item.pubkey ? { pubkey: item.pubkey } : undefined)
   const authorName = metadata?.display_name ?? metadata?.name ?? item.pubkey?.slice(0, 8) ?? ''
   const authorPicture = metadata?.picture
-  const desktopWindowCoordinator = useDesktopWindowCoordinator()
 
   const cascade = useImageCascade({
     src: item.images?.[0],
@@ -42,10 +38,8 @@ const PlaylistVideoItem = ({ item, isActive, href, desktopRoute }: PlaylistVideo
   })
 
   return (
-    <DesktopVideoLink
+    <Link
       to={href}
-      desktopCoordinator={desktopWindowCoordinator}
-      desktopRoute={desktopRoute}
       className={cn(
         'flex gap-3 rounded-lg border border-transparent p-2 transition hover:border-border hover:bg-muted',
         isActive && 'border-primary'
@@ -78,7 +72,7 @@ const PlaylistVideoItem = ({ item, isActive, href, desktopRoute }: PlaylistVideo
         </div>
         {isActive && <Badge variant="default">Now playing</Badge>}
       </div>
-    </DesktopVideoLink>
+    </Link>
   )
 }
 
@@ -163,17 +157,7 @@ export function PlaylistSidebar({
           videoEvents.map(item => {
             const isActive = currentVideoId === item.id
             const href = buildVideoUrl(item.link, 'video', { playlist: playlistParam })
-            const desktopRoute = buildDesktopPlayerUrl(item.link, { playlist: playlistParam })
-
-            return (
-              <PlaylistVideoItem
-                key={item.id}
-                item={item}
-                isActive={isActive}
-                href={href}
-                desktopRoute={desktopRoute}
-              />
-            )
+            return <PlaylistVideoItem key={item.id} item={item} isActive={isActive} href={href} />
           })
         )}
 

@@ -31,6 +31,10 @@ features:
     title: Web app
     details: The nostu.be video client — feeds, shorts, playlists, comments and zaps from any Nostr relay. Host your own copy as a static site or Docker image.
     link: /web-app/
+  - icon: 🖥️
+    title: Desktop app
+    details: Nostube Desktop is the native video client for macOS, Linux and Windows.
+    link: https://flox1an.github.io/nostube-desktop/guide/installation
   - icon: 🧩
     title: Embed player
     details: Put any Nostr video on a website with an iframe or oEmbed link previews.

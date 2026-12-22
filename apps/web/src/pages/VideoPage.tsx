@@ -20,8 +20,6 @@ import {
 import { YOUTUBE_REGEX } from '@nostube/core/origin-utils'
 import { decodeVideoEventIdentifier, type VideoEventIdentifier } from '@nostube/core/nip19'
 import { Skeleton } from '@nostube/widgets/components/skeleton'
-import { isTauri } from '@tauri-apps/api/core'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   useAppContext,
   useCurrentUser,
@@ -49,7 +47,7 @@ import { createEventLoader, createAddressLoader } from 'applesauce-loaders/loade
 import { Alert, AlertDescription, AlertTitle } from '@nostube/widgets/components/alert'
 import { AlertCircle } from 'lucide-react'
 import { PlaylistSidebar } from '@/components/PlaylistSidebar'
-import { VideoCommentsSection, VideoInfoSection } from '@/components/VideoInfoSection'
+import { VideoInfoSection } from '@/components/VideoInfoSection'
 import { VideoAvailabilityAlert } from '@/components/VideoAvailabilityAlert'
 import { VideoTransformAlert } from '@/components/VideoTransformAlert'
 import { VideoPageLayout } from '@/components/VideoPageLayout'
@@ -93,7 +91,6 @@ function VideoPageContent() {
   const { markVideoAsMissing, clearMissingVideo, isVideoMissing } = useMissingVideos()
   const { cinemaMode: persistedCinemaMode, setCinemaMode } = useCinemaMode()
   const location = useLocation()
-  const isDesktopPlayer = location.pathname.startsWith('/desktop/player/')
   const { user } = useCurrentUser()
   const { addToHistory } = useVideoHistory()
   const isMobile = useIsMobile()
@@ -411,11 +408,6 @@ function VideoPageContent() {
     [video, authorName, i18n.language, t]
   )
 
-  useEffect(() => {
-    if (!isDesktopPlayer || !isTauri()) return
-    void getCurrentWindow().setTitle(displayTitle ? `NosTube – ${displayTitle}` : 'NosTube')
-  }, [isDesktopPlayer, displayTitle])
-
   // Get user's blossom servers
   const { data: userBlossomServers } = useUserBlossomServers()
 
@@ -638,11 +630,7 @@ function VideoPageContent() {
   // Render video player (placed before early returns to satisfy React hooks rules)
   const videoPlayer = useMemo(() => {
     if (isLoading) {
-      return isDesktopPlayer ? (
-        <div className="h-dvh w-full bg-black" />
-      ) : (
-        <Skeleton className="w-full aspect-video" />
-      )
+      return <Skeleton className="w-full aspect-video" />
     }
 
     const youtubeOrigin = video?.origins.find(o => o.platform === 'youtube')
@@ -653,11 +641,9 @@ function VideoPageContent() {
         <YouTubePlayer
           videoId={youtubeOrigin.externalId}
           className={
-            isDesktopPlayer
-              ? 'h-dvh w-full'
-              : cinemaMode
-                ? 'w-full max-h-[80dvh] aspect-video'
-                : `w-full max-h-[80dvh] aspect-video ${isMobile ? '' : 'rounded-lg'}`
+            cinemaMode
+              ? 'w-full max-h-[80dvh] aspect-video'
+              : `w-full max-h-[80dvh] aspect-video ${isMobile ? '' : 'rounded-lg'}`
           }
         />
       )
@@ -679,13 +665,11 @@ function VideoPageContent() {
       portraitOnMobile && effectiveAspectRatio
         ? { aspectRatio: String(effectiveAspectRatio) }
         : undefined
-    const playerClassName = isDesktopPlayer
-      ? 'h-dvh w-full'
-      : portraitOnMobile
-        ? 'max-h-[90dvh] w-auto mx-auto'
-        : cinemaMode
-          ? 'w-full max-h-[80dvh]'
-          : `w-full max-h-[80dvh] aspect-video ${isMobile ? '' : 'rounded-lg'}`
+    const playerClassName = portraitOnMobile
+      ? 'max-h-[90dvh] w-auto mx-auto'
+      : cinemaMode
+        ? 'w-full max-h-[80dvh]'
+        : `w-full max-h-[80dvh] aspect-video ${isMobile ? '' : 'rounded-lg'}`
 
     if (failure?.videoId === video.id) {
       return (
@@ -759,7 +743,6 @@ function VideoPageContent() {
     playlistParam,
     mergedAllVideoVariants,
     cinemaMode,
-    isDesktopPlayer,
     isMobile,
     isPortrait,
     effectiveAspectRatio,
@@ -836,12 +819,6 @@ function VideoPageContent() {
     <>
       <VideoPageLayout
         cinemaMode={cinemaMode}
-        desktop={isDesktopPlayer}
-        playlistLabel={playlistParam ? 'Playlist' : 'Suggestions'}
-        playerTitle={displayTitle || undefined}
-        comments={
-          <VideoCommentsSection video={videoWithLabels ?? null} relaysToUse={relaysToUse} />
-        }
         videoPlayer={videoPlayer}
         videoInfo={
           <VideoInfoSection
@@ -867,9 +844,6 @@ function VideoPageContent() {
             onContribute={handleContribute}
             geohash={videoGeohash}
             currentTime={currentPlayPos}
-            desktop={isDesktopPlayer}
-            hideTitle={isDesktopPlayer}
-            showComments={!location.pathname.startsWith('/desktop/player/')}
           />
         }
         sidebar={

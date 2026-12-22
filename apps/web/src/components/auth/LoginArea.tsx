@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils'
 import { useActiveAccount } from 'applesauce-react/hooks'
 import { useTranslation } from 'react-i18next'
 
-import { useDesktopWindowCoordinator } from '@/desktop/useDesktopWindowCoordinator'
 export interface LoginAreaProps {
   className?: string
 }
@@ -19,13 +18,8 @@ export function LoginArea({ className }: LoginAreaProps) {
   const { t } = useTranslation()
   const currentUser = useActiveAccount()
   const [authDialogOpen, setAuthDialogOpen] = useState(false)
-  const desktopWindowCoordinator = useDesktopWindowCoordinator()
 
   const openLogin = () => {
-    if (desktopWindowCoordinator) {
-      void desktopWindowCoordinator.openAuth()
-      return
-    }
     setAuthDialogOpen(true)
   }
 

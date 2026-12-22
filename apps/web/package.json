@@ -16,11 +16,7 @@
     "format:check": "npx prettier --check .",
     "trust:refresh-snapshot": "tsx scripts/refresh-trust-snapshot.ts",
     "format:staged": "npx prettier --write --ignore-unknown",
-    "server:dev": "npx tsx --watch server/standalone.ts",
-    "tauri": "tauri",
-    "desktop:prepare-sidecar": "cargo build --manifest-path ../../../almond/Cargo.toml --release && mkdir -p src-tauri/binaries && cp ../../../almond/target/release/almond src-tauri/binaries/almond-aarch64-apple-darwin",
-    "desktop:dev": "npm run desktop:prepare-sidecar && tauri dev",
-    "desktop:build": "npm run desktop:prepare-sidecar && CI=true tauri build"
+    "server:dev": "npx tsx --watch server/standalone.ts"
   },
   "dependencies": {
     "@cashu/cashu-ts": "^4.14.1",
@@ -38,7 +34,6 @@
     "@radix-ui/react-visually-hidden": "^1.2.17",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-virtual": "3.15.3",
-    "@tauri-apps/api": "^2.13.0",
     "applesauce-accounts": "^7.2.0",
     "applesauce-actions": "^7.1.1",
     "applesauce-common": "^7.1.3",
@@ -83,7 +78,6 @@
     "@eslint/js": "^10.0.1",
     "@html-eslint/eslint-plugin": "^0.70.0",
     "@html-eslint/parser": "^0.70.0",
-    "@tauri-apps/cli": "^2.13.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/ngeohash": "^0.6.8",

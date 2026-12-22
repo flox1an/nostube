@@ -9,13 +9,10 @@ import { MiniSidebar } from './MiniSidebar'
 import { MobileBottomNav } from './MobileBottomNav'
 import { useAppContext } from '@/hooks/useAppContext'
 import { cn } from '@/lib/utils'
-import { isTauri } from '@tauri-apps/api/core'
-import { DesktopMainHeader } from '@/desktop/DesktopMainHeader'
 
 export function MainLayout() {
   const { isSidebarOpen, toggleSidebar } = useAppContext()
   const location = useLocation()
-  const isDesktop = isTauri()
   const isLivePage = location.pathname.startsWith('/live/')
 
   // Hide sidebar and mobile bottom nav on individual video pages to save space
@@ -40,14 +37,14 @@ export function MainLayout() {
   return (
     <div className={cn('flex flex-col', isLivePage ? 'h-dvh overflow-hidden' : 'min-h-screen')}>
       {isLivePage ? (
-        <div className="shrink-0">{isDesktop ? <DesktopMainHeader /> : <Header />}</div>
-      ) : isDesktop ? (
-        <DesktopMainHeader />
+        <div className="shrink-0">
+          <Header />
+        </div>
       ) : (
         <Header />
       )}
       <OfflineBanner />
-      {!isDesktop && !isVideoPage && <InstallBanner />}
+      {!isVideoPage && <InstallBanner />}
       <div
         className={cn(
           'flex flex-1 relative w-full lg:mb-0',
@@ -58,13 +55,7 @@ export function MainLayout() {
         {/* Desktop Sidebar - Inline toggle between Mini and Full (hidden on video pages) */}
         {!isVideoPage && (
           <div className="hidden lg:block shrink-0">
-            {isDesktop ? (
-              <MiniSidebar />
-            ) : isSidebarOpen ? (
-              <Sidebar mode="inline" />
-            ) : (
-              <MiniSidebar />
-            )}
+            {isSidebarOpen ? <Sidebar mode="inline" /> : <MiniSidebar />}
           </div>
         )}
 
@@ -111,7 +102,7 @@ export function MainLayout() {
           </a>
         </footer>
       )}
-      {!isDesktop && !isVideoPage && <MobileBottomNav />}
+      {!isVideoPage && <MobileBottomNav />}
     </div>
   )
 }

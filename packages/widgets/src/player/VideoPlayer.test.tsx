@@ -3,18 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VideoPlayer } from './VideoPlayer'
 
-const nativeWindow = vi.hoisted(() => ({
-  isFullscreen: vi.fn(),
-  setFullscreen: vi.fn(),
-}))
-const platform = vi.hoisted(() => ({ browser: false }))
-
-// The desktop shell: the player gets the native window from the platform context.
-vi.mock('../platform', () => ({
-  usePlatform: () => ({ nativeWindow: platform.browser ? undefined : nativeWindow }),
-  useDesktopPlayerControls: () => undefined,
-}))
-
 vi.mock('../host', () => ({
   useNostubeHost: () => ({ config: {} }),
   useNostubeHostSafe: () => undefined,
@@ -368,46 +356,6 @@ describe('VideoPlayer preset thumbnails', () => {
   })
 })
 
-describe('VideoPlayer Tauri fullscreen', () => {
-  beforeEach(() => {
-    nativeWindow.isFullscreen.mockResolvedValue(false)
-    nativeWindow.setFullscreen.mockResolvedValue(undefined)
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
-    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
-  })
-
-  afterEach(() => {
-    cleanup()
-    vi.restoreAllMocks()
-    nativeWindow.isFullscreen.mockReset()
-    nativeWindow.setFullscreen.mockReset()
-  })
-
-  it('uses native window fullscreen for the F shortcut', async () => {
-    render(
-      <VideoPlayer urls={['https://example.com/video.mp4']} textTracks={[]} mime="video/mp4" />
-    )
-
-    fireEvent.keyDown(window, { key: 'f' })
-
-    await waitFor(() => {
-      expect(nativeWindow.setFullscreen).toHaveBeenCalledWith(true)
-    })
-  })
-
-  it('uses native window fullscreen for the fullscreen control', async () => {
-    render(
-      <VideoPlayer urls={['https://example.com/video.mp4']} textTracks={[]} mime="video/mp4" />
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }))
-
-    await waitFor(() => {
-      expect(nativeWindow.setFullscreen).toHaveBeenCalledWith(true)
-    })
-  })
-})
-
 describe('VideoPlayer debug overlay', () => {
   it('toggles the debug information with D and closes it with Escape', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
@@ -638,7 +586,6 @@ describe('VideoPlayer mobile rotation', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Android' })
-    platform.browser = true
     const { container, unmount } = render(
       <VideoPlayer urls={['https://example.com/video.mp4']} textTracks={[]} mime="video/mp4" />
     )
@@ -657,7 +604,6 @@ describe('VideoPlayer mobile rotation', () => {
     })
     await waitFor(() => expect(player).not.toHaveStyle({ position: 'fixed' }))
     unmount()
-    platform.browser = false
     window.matchMedia = originalMatchMedia
     Reflect.deleteProperty(navigator, 'userAgent')
     vi.restoreAllMocks()

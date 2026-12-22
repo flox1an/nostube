@@ -10,9 +10,6 @@ vi.mock('applesauce-react/hooks', () => ({
   useEventStore: () => ({ getEvent: () => undefined }),
 }))
 vi.mock('@/hooks', () => ({ useAppContext: () => ({ config: {} }) }))
-vi.mock('@/desktop/useDesktopWindowCoordinator', () => ({
-  useDesktopWindowCoordinator: () => undefined,
-}))
 vi.mock('./PlayProgressBar', () => ({ PlayProgressBar: () => null }))
 vi.mock('./UserActionsMenu', () => ({ UserActionsMenu: () => null }))
 

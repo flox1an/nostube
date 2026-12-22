@@ -55,7 +55,6 @@ interface UseCastingOptions {
   videoRef: React.RefObject<HTMLMediaElement | null>
   /** Undefined when no receiver could play the video on its own. */
   source: CastMediaSource | undefined
-  googleCastEnabled: boolean
 }
 
 const PLAYING_STATES = new Set(['playing', 'buffering'])
@@ -97,14 +96,14 @@ function useAirPlay(
  * charge: Safari moves its playback to the receiver. During a Google Cast session
  * the receiver is authoritative; `remote` then replaces the local controls.
  */
-export function useCasting({ videoRef, source, googleCastEnabled }: UseCastingOptions) {
+export function useCasting({ videoRef, source }: UseCastingOptions) {
   const airPlay = useAirPlay(videoRef, !!source)
   const castState = useSyncExternalStore(subscribeGoogleCast, getGoogleCastState)
   const [error, setError] = useState<CastError | null>(null)
 
   useEffect(() => {
-    if (googleCastEnabled && source) initGoogleCast()
-  }, [googleCastEnabled, source])
+    if (source) initGoogleCast()
+  }, [source])
 
   const sourceUrls = useMemo(() => (source ? [source.url, ...source.fallbackUrls] : []), [source])
   const castingThis =
@@ -212,7 +211,6 @@ export function useCasting({ videoRef, source, googleCastEnabled }: UseCastingOp
 
   const googleCast: GoogleCastControlState = {
     available:
-      googleCastEnabled &&
       !!source &&
       castState.connection !== 'unavailable' &&
       castState.connection !== 'no-devices',

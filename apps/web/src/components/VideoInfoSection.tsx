@@ -117,9 +117,6 @@ interface VideoInfoSectionProps {
   userServers?: string[]
   geohash?: string | null
   currentTime?: number // Current video playback position (for timestamped zaps)
-  desktop?: boolean
-  hideTitle?: boolean
-  showComments?: boolean
 }
 
 export function VideoCommentsSection({
@@ -165,9 +162,6 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
   userServers,
   geohash,
   currentTime,
-  showComments = true,
-  desktop = false,
-  hideTitle = false,
 }: VideoInfoSectionProps) {
   const { t, i18n } = useTranslation()
   const { publish, isPending: isDeleting } = useNostrPublish()
@@ -389,10 +383,10 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
   return (
     <>
       <div className="flex flex-col gap-3 px-4 md:px-0 min-w-0">
-        {((!hideTitle && displayTitle) || expirationDate) && (
+        {(displayTitle || expirationDate) && (
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              {!hideTitle && displayTitle && (
+              {displayTitle && (
                 <h1
                   ref={titleRef}
                   id="video-page-title"
@@ -422,7 +416,7 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
                 </Badge>
               )}
             </div>
-            {!hideTitle && titleTruncated && (
+            {titleTruncated && (
               <button
                 type="button"
                 onClick={() => setTitleExpanded(prev => !prev)}
@@ -438,13 +432,7 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
           </div>
         )}
 
-        <div
-          className={
-            desktop
-              ? 'flex flex-col gap-3'
-              : 'flex flex-col md:flex-row items-start justify-between'
-          }
-        >
+        <div className="flex flex-col md:flex-row items-start justify-between">
           <Link
             to={buildProfileUrlFromPubkey(video?.pubkey || '', relaysToUse)}
             className="flex min-w-0 items-center gap-4"
@@ -464,13 +452,7 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
             </div>
           </Link>
 
-          <div
-            className={
-              desktop
-                ? 'flex w-full flex-wrap items-center gap-2'
-                : 'flex flex-wrap items-center gap-1 mt-3 md:mt-0 w-full md:w-auto md:gap-2'
-            }
-          >
+          <div className="flex flex-wrap items-center gap-1 mt-3 md:mt-0 w-full md:w-auto md:gap-2">
             <VideoReactionButtons
               eventId={video.id}
               authorPubkey={video.pubkey}
@@ -504,7 +486,7 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={desktop ? 'h-11 w-11' : 'h-11 w-11 ml-auto md:ml-0'}
+                  className="h-11 w-11 ml-auto md:ml-0"
                   aria-label="More actions"
                 >
                   <MoreVertical className="w-5 h-5" />
@@ -614,7 +596,6 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
 
         {video?.description ? (
           <CollapsibleText
-            alwaysExpanded={desktop}
             maxLines={3}
             text={video.description}
             className="bg-muted px-4 py-3 rounded-lg text-sm text-muted-foreground"
@@ -820,7 +801,7 @@ export const VideoInfoSection = React.memo(function VideoInfoSection({
           contentAuthor={video.pubkey}
         />
       )}
-      {showComments && <VideoCommentsSection video={video} relaysToUse={relaysToUse} />}
+      <VideoCommentsSection video={video} relaysToUse={relaysToUse} />
     </>
   )
 })

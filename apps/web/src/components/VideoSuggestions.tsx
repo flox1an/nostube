@@ -1,6 +1,4 @@
 import { useEventStore, use$ } from 'applesauce-react/hooks'
-import { DesktopVideoLink } from '@/desktop/DesktopVideoLink'
-import { useDesktopWindowCoordinator } from '@/desktop/useDesktopWindowCoordinator'
 import { useTranslation } from 'react-i18next'
 import {
   processEvent,
@@ -10,9 +8,10 @@ import {
   isYouTubeVideo,
 } from '@nostube/core/video-event'
 import { formatDuration } from '@nostube/core/formatDuration'
-import { buildDesktopPlayerUrl, buildVideoPath, formatVideoTitle } from '@/utils/video-utils'
+import { buildVideoPath, formatVideoTitle } from '@/utils/video-utils'
 import { getKindsForType, type VideoType } from '@nostube/core/video-types'
 import { Skeleton } from '@nostube/widgets/components/skeleton'
+import { Link } from 'react-router-dom'
 import { useReportedPubkeys, useProfile, useAppContext, useReadRelays } from '@/hooks'
 import { useImageCascade } from '@nostube/widgets/hooks/useImageCascade'
 import { useSelectedPreset } from '@/hooks/useSelectedPreset'
@@ -53,7 +52,6 @@ const VideoSuggestionItem = React.memo(function VideoSuggestionItem({
   const name = metadata?.display_name || metadata?.name || video.pubkey.slice(0, 8)
   const authorPicture = metadata?.picture
   const isAudio = video.mediaType === 'audio'
-  const desktopWindowCoordinator = useDesktopWindowCoordinator()
   const publishDate = video.published_at ?? video.created_at
   const displayTitle = formatVideoTitle(video.title, {
     description: !recommendation && 'description' in video ? video.description : undefined,
@@ -92,14 +90,10 @@ const VideoSuggestionItem = React.memo(function VideoSuggestionItem({
 
   // Link to shorts page for short videos, video page for regular videos
   const linkTo = buildVideoPath(video.link, video.type === 'shorts' ? 'shorts' : 'video')
-  const desktopPlayerRoute = video.type === 'shorts' ? undefined : buildDesktopPlayerUrl(video.link)
-
   return (
-    <DesktopVideoLink
+    <Link
       to={linkTo}
       className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      desktopCoordinator={desktopWindowCoordinator}
-      desktopRoute={desktopPlayerRoute}
     >
       <div className="relative flex gap-3 px-2 py-1.5">
         <div className="thumb-frame w-40 xl:w-48 2xl:w-64 aspect-video shrink-0 bg-muted">
@@ -165,7 +159,7 @@ const VideoSuggestionItem = React.memo(function VideoSuggestionItem({
           </div>
         </div>
       </div>
-    </DesktopVideoLink>
+    </Link>
   )
 })
 

@@ -6,15 +6,10 @@ Support for both landscape and portrait videos (shorts in 9:16 format).
 
 ## Install Desktop App
 
-Download the latest desktop app from
-[GitHub Releases](https://github.com/flox1an/nostube/releases). Release builds
-include macOS DMGs for Apple Silicon and Intel Macs, a Windows x64 installer,
-and Linux x64 AppImage and `.deb` packages.
-
-The macOS app is not signed with an Apple Developer ID. On first launch, macOS
-may warn that it cannot verify the developer or may block opening the app until
-you explicitly allow it from Finder or System Settings. The exact prompt depends
-on your macOS version.
+The native desktop app is maintained separately in
+[flox1an/nostube-desktop](https://github.com/flox1an/nostube-desktop). See its
+[installation guide](https://flox1an.github.io/nostube-desktop/guide/installation)
+for macOS, Linux and Windows builds, requirements and first-launch notes.
 
 ## AI Agent Skill
 

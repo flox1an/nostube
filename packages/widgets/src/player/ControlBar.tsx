@@ -4,7 +4,6 @@ import {
   Subtitles,
   Maximize,
   Minimize,
-  PanelRight,
   MoveHorizontal,
   SkipForward,
 } from 'lucide-react'
@@ -70,8 +69,6 @@ interface ControlBarProps {
   // Theater mode
   cinemaMode: boolean
   onToggleCinemaMode?: () => void
-  isSidebarOpen?: boolean
-  onToggleSidebar?: () => void
 
   // Fullscreen
   isFullscreen: boolean
@@ -126,8 +123,6 @@ export const ControlBar = memo(function ControlBar({
   onTogglePip,
   cinemaMode,
   onToggleCinemaMode,
-  isSidebarOpen,
-  onToggleSidebar,
   isFullscreen,
   onToggleFullscreen,
   eventId,
@@ -247,26 +242,14 @@ export const ControlBar = memo(function ControlBar({
             onToggleLoop={onToggleLoop}
           />
 
-          {!isMobile && !isFullscreen && onToggleSidebar ? (
+          {!isMobile && !isFullscreen && onToggleCinemaMode && (
             <ControlButton
-              onClick={onToggleSidebar}
-              icon={<PanelRight className="w-5 h-5" />}
-              label={isSidebarOpen ? t('player.hideSidebar') : t('player.showSidebar')}
+              onClick={onToggleCinemaMode}
+              icon={<MoveHorizontal className="w-5 h-5" />}
+              label={cinemaMode ? t('player.exitTheater') : t('player.theater')}
               shortcut="T"
-              active={isSidebarOpen}
+              active={cinemaMode}
             />
-          ) : (
-            !isMobile &&
-            !isFullscreen &&
-            onToggleCinemaMode && (
-              <ControlButton
-                onClick={onToggleCinemaMode}
-                icon={<MoveHorizontal className="w-5 h-5" />}
-                label={cinemaMode ? t('player.exitTheater') : t('player.theater')}
-                shortcut="T"
-                active={cinemaMode}
-              />
-            )
           )}
 
           {/* Fullscreen button */}

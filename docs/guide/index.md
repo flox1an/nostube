@@ -6,11 +6,12 @@ and the events live on Nostr relays. No single company holds the videos, the
 audience or the account: your Nostr key is your channel, and any compatible client
 can show your videos.
 
-This repository contains several ways to use that:
+Nostube offers several ways to use that:
 
 | Part | What it is | Who it is for |
 |---|---|---|
 | [nostu.be web app](/web-app/) | A video client: home feed, shorts, playlists, comments, likes and zaps across Nostr relays | Viewers and creators who publish to public relays and Blossom servers |
+| [Nostube Desktop](https://flox1an.github.io/nostube-desktop/guide/installation) | A native desktop video client for macOS, Linux and Windows | Viewers who want native playback, a local relay and offline caching |
 | [Nostube Server](/server/) | One self-hosted package with a creator homepage, Studio, a Nostr relay and Blossom storage | Creators who want their own site and storage, on the internet or on a home network |
 | [Embed player](/embed/) | An iframe player and oEmbed endpoint for any Nostr video | Website owners and blogs |
 
@@ -33,6 +34,9 @@ This repository contains several ways to use that:
 
 - **Watch and publish on public Nostr:** use [nostu.be](https://nostu.be). Nothing
   to install.
+- **Watch on the desktop:** install
+  [Nostube Desktop](https://flox1an.github.io/nostube-desktop/guide/installation)
+  for macOS, Linux or Windows.
 - **Run your own channel or a curated video site:** use [Nostube Server](/server/).
   It includes its own homepage and the Studio for uploads and settings.
 - **Show Nostr videos on an existing website:** use the [embed player](/embed/).

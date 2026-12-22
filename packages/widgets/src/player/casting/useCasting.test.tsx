@@ -20,7 +20,6 @@ function Harness({ source = SOURCE }: { source?: CastMediaSource }) {
   const { airPlay, googleCast, remote, error } = useCasting({
     videoRef,
     source,
-    googleCastEnabled: true,
   })
   return (
     <TooltipProvider>

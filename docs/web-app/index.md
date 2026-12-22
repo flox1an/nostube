@@ -6,6 +6,10 @@ The web app is the Nostube client that runs at [nostu.be](https://nostu.be): a R
 Do you want a website for your own videos? The [Nostube Server](/server/) already serves its own site, Studio, relay and Blossom storage, so it needs no separate web app. Host this web app only to run another public Nostube client, for example with your own defaults or under your own domain.
 :::
 
+::: info Native desktop app
+The native desktop client for macOS, Linux and Windows is [Nostube Desktop](https://github.com/flox1an/nostube-desktop). See its [installation guide](https://flox1an.github.io/nostube-desktop/guide/installation).
+:::
+
 ![The Nostube web app home page](/screenshots/web-home.webp)
 
 On mobile, rotating a playing video to landscape expands the player to the available

@@ -29,11 +29,6 @@ dist-ssr
 .worktrees/
 .claude/worktrees/
 
-# Tauri build artifacts
-src-tauri/target/
-src-tauri/gen/
-src-tauri/binaries/almond-*
-
 # Integration test stack local files
 infra/test-stack/.env
 infra/test-stack/data/

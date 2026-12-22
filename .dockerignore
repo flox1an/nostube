@@ -9,6 +9,5 @@ apps/server
 **/*.test.ts
 **/*.test.tsx
 apps/web/src/test
-apps/web/src-tauri
 apps/web/eslint-rules
 apps/web/public/onboarding

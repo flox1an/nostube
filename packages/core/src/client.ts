@@ -160,7 +160,7 @@ export type PageLoader = (() => Observable<NostrEvent>) & {
  * ws:// off loopback from an https page makes Chrome show the page as "Not Secure": it allows
  * ws:// through to `.local`/private hosts under Local Network Access and then treats the
  * connection as mixed content. Loopback stays allowed; non-https pages (instance builds served
- * over http, the Tauri shell) are unaffected.
+ * over http) are unaffected.
  */
 export function isRelaySecureForPage(url: string): boolean {
   if (typeof location === 'undefined' || location.protocol !== 'https:') return true

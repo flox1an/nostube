@@ -19,8 +19,6 @@ import audioFallback from '@nostube/widgets/assets/audio-fallback.webp'
 import { useTranslation } from 'react-i18next'
 import { formatAgo, getDateLocale } from '@/lib/date-locale'
 import { formatDate } from 'date-fns'
-import { DesktopVideoLink } from '@/desktop/DesktopVideoLink'
-import { useDesktopWindowCoordinator } from '@/desktop/useDesktopWindowCoordinator'
 import { UserActionsMenu } from '@/components/UserActionsMenu'
 
 interface VideoCardProps {
@@ -68,7 +66,6 @@ export const VideoCard = React.memo(function VideoCard({
   const name = metadata?.display_name || metadata?.name || video?.pubkey.slice(0, 8)
   const { config } = useAppContext()
   const { setVideos } = useShortsFeedStore()
-  const desktopWindowCoordinator = useDesktopWindowCoordinator()
 
   // Map i18n language codes to date-fns locales
   const dateLocale = getDateLocale(i18n.language)
@@ -155,11 +152,6 @@ export const VideoCard = React.memo(function VideoCard({
     videoIndex,
   ])
 
-  const desktopPlayerRoute =
-    videoType === 'video'
-      ? `/desktop/player/${video.link}${playlistParam ? `?playlist=${encodeURIComponent(playlistParam)}` : ''}`
-      : undefined
-
   const handleThumbnailLoad = cascade.onLoad
 
   // Handle shorts click - populate store with video list. Decks from the Home or Shorts feed
@@ -183,11 +175,9 @@ export const VideoCard = React.memo(function VideoCard({
       style={{ contain: 'layout style' }}
     >
       <div>
-        <DesktopVideoLink
+        <Link
           to={to}
           onClick={handleShortsClick}
-          desktopCoordinator={desktopWindowCoordinator}
-          desktopRoute={desktopPlayerRoute}
           tabIndex={overlayMeta ? undefined : -1}
           aria-hidden={overlayMeta ? undefined : true}
           className={cn(
@@ -292,7 +282,7 @@ export const VideoCard = React.memo(function VideoCard({
               </div>
             )}
           </div>
-        </DesktopVideoLink>
+        </Link>
         <div
           className={cn(
             'pt-3 px-1',
@@ -316,17 +306,15 @@ export const VideoCard = React.memo(function VideoCard({
               </Link>
             )}
             <div className="min-w-0 flex-1">
-              <DesktopVideoLink
+              <Link
                 to={to}
                 onClick={handleShortsClick}
-                desktopCoordinator={desktopWindowCoordinator}
-                desktopRoute={desktopPlayerRoute}
                 className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <TitleTag className="line-clamp-2 break-words text-[15px] font-semibold leading-5 tracking-[-0.01em]">
                   {displayTitle}
                 </TitleTag>
-              </DesktopVideoLink>
+              </Link>
               <div className="mt-1 flex min-w-0 items-center text-[13px] leading-5 text-muted-foreground">
                 {!hideAuthor && (
                   <>

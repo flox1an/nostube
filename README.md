@@ -4,7 +4,7 @@ Monorepo for Nostube. Documentation: <https://flox1an.github.io/nostube/> (sourc
 
 | Path               | What it is                                                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`         | The Nostube web app (nostu.be), including the embed player and the Tauri desktop wrapper                                                |
+| `apps/web`         | The Nostube web app (nostu.be), including the embed player                                                                                |
 | `apps/server`      | The self-hosted Rust server (relay, Blossom, admin); embeds the site and embed player (`scripts/build-server-web.sh`, then `cargo run`) |
 | `apps/studio`      | The server's admin interface (appearance, instance settings, account), served under `/studio/`                                          |
 | `apps/site`        | Skeleton of the self-hosted creator homepage (static Vite app, reads the server's `/api/config`)                                        |
@@ -20,6 +20,7 @@ Related projects with their own repositories and documentation:
 
 | Project                                                            | Role                                                                                                            |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [Nostube Desktop](https://github.com/flox1an/nostube-desktop)      | Native desktop video client for macOS, Linux and Windows ([installation](https://flox1an.github.io/nostube-desktop/guide/installation)) |
 | [Almond](https://github.com/flox1an/almond)                        | Blossom media storage ([docs](https://flox1an.github.io/almond/))                                               |
 | [Nostube Search](https://github.com/flox1an/nostube-search)        | MeiliSearch video search and recommendations ([docs](https://flox1an.github.io/nostube-search/))                |
 | [Nostube Image Proxy](https://github.com/flox1an/nostube-imgproxy) | Image resizing, video thumbnails, Blossom media discovery ([docs](https://flox1an.github.io/nostube-imgproxy/)) |

@@ -10,14 +10,7 @@ import customRules from './eslint-rules/index.js'
 
 export default tseslint.config(
   {
-    ignores: [
-      'dist',
-      'dist-instance',
-      'public/embed-*test*.html',
-      '.worktrees',
-      '.claude',
-      'src-tauri',
-    ],
+    ignores: ['dist', 'dist-instance', 'public/embed-*test*.html', '.worktrees', '.claude'],
   },
   typedRules(import.meta.dirname),
   {

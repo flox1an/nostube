@@ -35,9 +35,6 @@ import { UserRelaySync } from '@/components/UserRelaySync'
 import { OnboardingDialog } from '@/components/OnboardingDialog'
 import { UploadManagerProvider } from '@/providers/UploadManagerProvider'
 import { WalletProvider } from '@/contexts/WalletContext'
-import { DesktopAccountSync } from '@/desktop/DesktopAccountSync'
-import { DesktopActivityReporter } from '@/desktop/DesktopActivityReporter'
-import { isTauri } from '@tauri-apps/api/core'
 import { DEFAULT_VIEW_TRACKING_RELAYS } from '@/constants/relays'
 import { getInstanceConfig } from '@nostube/core/instance-config'
 import { ExtensionAccountNotice } from '@nostube/widgets/components/ExtensionAccountNotice'
@@ -109,7 +106,6 @@ function AccountRestoreInit() {
   useEffect(() => {
     // Only restore once
     if (hasRestored.current || !manager) return
-    if (isTauri()) return
     hasRestored.current = true
 
     restoreAccountsToManager(manager).catch(error => {
@@ -180,8 +176,6 @@ export function App() {
                       <UploadManagerProvider>
                         <WalletProvider>
                           <TooltipProvider>
-                            <DesktopActivityReporter />
-                            <DesktopAccountSync />
                             <AccountRestoreInit />
                             <ExtensionAccountNotice />
                             {/* Instance build: the user's NIP-65 never widens the relays. */}

@@ -5,7 +5,13 @@ import { Button } from './button'
 import { Progress } from './progress'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { cn } from '../cn'
-import { dismissPublication, usePublications, type PublicationActivity } from '../publication'
+import {
+  dismissConfirmedPublications,
+  dismissPublication,
+  expireConfirmedPublications,
+  usePublications,
+  type PublicationActivity,
+} from '../publication'
 
 export function PublicationStatus({ activity }: { activity: PublicationActivity }) {
   const { t } = useTranslation()
@@ -164,7 +170,10 @@ export function PublicationStatus({ activity }: { activity: PublicationActivity 
               {activity.targets.map((target, index) => (
                 <li key={`${target.url}:${index}`} className="space-y-0.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <span className="min-w-0 break-all font-medium">{target.url}</span>
+                    <span className="min-w-0 break-all font-medium">
+                      {target.url}
+                      {target.attempts && target.attempts > 1 ? ` (×${target.attempts})` : ''}
+                    </span>
                     <span
                       className={cn(
                         'text-xs',
@@ -243,6 +252,19 @@ export function PublicationStatusButton() {
   const { t } = useTranslation()
   const activities = usePublications().filter(activity => !activity.hidden)
   const [open, setOpen] = useState(false)
+  const confirmedActivitiesCount = activities.filter(
+    activity => activity.status === 'success'
+  ).length
+  // Auto-expire fully confirmed items after 5 seconds (partial/failed/pending stay visible).
+  useEffect(() => {
+    if (confirmedActivitiesCount === 0) return
+    const timer = setInterval(() => {
+      if (expireConfirmedPublications()) {
+        // Closing when empty is handled by the render guard below.
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [confirmedActivitiesCount])
   // Opened by a result, not by the user: focus stays where the user is.
   const [autoOpened, setAutoOpened] = useState(false)
   const isProblem = (activity: PublicationActivity) =>
@@ -306,7 +328,20 @@ export function PublicationStatusButton() {
           if (autoOpened) event.preventDefault()
         }}
       >
-        <h2 className="text-sm font-semibold">{t('publication.title')}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t('publication.title')}</h2>
+          {confirmedActivitiesCount > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => dismissConfirmedPublications()}
+            >
+              {t('publication.clearDone')}
+            </Button>
+          )}
+        </div>
         {[...activities].reverse().map(activity => (
           <PublicationStatus key={activity.id} activity={activity} />
         ))}

@@ -35,6 +35,7 @@
     "copy": "复制详情",
     "copied": "已复制",
     "copyFailed": "无法复制。请手动选择并复制详情。",
+    "clearDone": "清除已完成",
     "nextAttempt": "下次尝试：{{time}}",
     "serverLifetime": "关闭此标签页后，服务器仍会继续工作。已确认的副本会被保留。",
     "browserLifetime": "请保持此标签页打开，直到工作完成。隐藏此状态不会停止工作；已发送的数据无法撤回。",

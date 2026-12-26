@@ -35,6 +35,7 @@
     "copy": "Copier les détails",
     "copied": "Copié",
     "copyFailed": "Copie impossible. Sélectionnez et copiez les détails manuellement.",
+    "clearDone": "Effacer les terminés",
     "nextAttempt": "Prochaine tentative : {{time}}",
     "serverLifetime": "Le serveur continue de travailler si vous fermez cet onglet. Les copies déjà confirmées sont conservées.",
     "browserLifetime": "Gardez cet onglet ouvert jusqu'à la fin du travail. Masquer cet état ne l'arrête pas ; les données déjà envoyées ne peuvent pas être récupérées.",

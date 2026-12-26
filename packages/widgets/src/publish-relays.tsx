@@ -1,8 +1,10 @@
 import type { NostrEvent } from 'nostr-tools'
 import type { PublishResponse, RelayPool } from 'applesauce-relay'
+import { TOTAL_SEND_TIMEOUT_MS } from '@nostube/core/delivery-tracker'
 import {
   beginPublication,
   dismissPublication,
+  getPublicationSessionGeneration,
   updatePublication,
   type PublicationTarget,
 } from './publication'
@@ -30,7 +32,30 @@ type PublishRelaysInput = {
   onConfirmed?: () => void
 }
 
-type Job = Pick<PublishRelaysInput, 'pool' | 'event' | 'onConfirmed'> & { id?: string }
+type Job = Pick<PublishRelaysInput, 'pool' | 'event' | 'onConfirmed'> & {
+  id?: string
+  attempts: Map<string, number>
+}
+
+function publishWithTimeout(
+  pool: Pick<RelayPool, 'publish'>,
+  url: string,
+  event: NostrEvent
+): Promise<PublishResponse[]> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timeout has occurred')), TOTAL_SEND_TIMEOUT_MS)
+    pool.publish([url], event).then(
+      res => {
+        clearTimeout(timer)
+        resolve(res)
+      },
+      err => {
+        clearTimeout(timer)
+        reject(err)
+      }
+    )
+  })
+}
 
 /**
  * Publishes one signed event to every relay concurrently and resolves with each relay's answer.
@@ -41,7 +66,7 @@ export function publishRelays({ activityId, label, quiet, relays, ...job }: Publ
   const id = quiet
     ? undefined
     : (activityId ?? beginPublication({ label: label ?? 'Publish', phase: 'publishing' }))
-  return send({ ...job, id }, [...new Set(relays)], [])
+  return send({ ...job, id, attempts: new Map() }, [...new Set(relays)], [])
 }
 
 async function send(
@@ -49,7 +74,11 @@ async function send(
   urls: string[],
   confirmed: PublishResponse[]
 ): Promise<PublishResponse[]> {
-  const { pool, event, id } = job
+  const { pool, event, id, attempts } = job
+  // Increment attempts only for the relays being attempted in this pass.
+  for (const url of urls) {
+    attempts.set(url, (attempts.get(url) ?? 0) + 1)
+  }
   // Keyed by the caller's URL; the library may report a normalized `from`.
   const results = new Map<string, PublishResponse>(
     confirmed.map(response => [response.from, response])
@@ -61,13 +90,14 @@ async function send(
       phase: 'publishing',
       targets: targets.map((url): PublicationTarget => {
         const response = results.get(url)
-        if (!response) return { url, status: 'pending' }
+        const targetAttempts = attempts.get(url)
+        if (!response) return { url, status: 'pending', attempts: targetAttempts }
         const status = response.ok
           ? 'confirmed'
           : /timeout/i.test(response.message ?? '')
             ? 'timeout'
             : 'failed'
-        return { url, status, message: response.message }
+        return { url, status, message: response.message, attempts: targetAttempts }
       }),
       ...patch,
     })
@@ -89,8 +119,8 @@ async function send(
     urls.map(async url => {
       let response: PublishResponse | undefined
       try {
-        // Per relay so each target settles on its own; library retries and timeouts apply.
-        ;[response] = await pool.publish([url], event)
+        // Per relay so each target settles on its own; capped at TOTAL_SEND_TIMEOUT_MS (8s).
+        ;[response] = await publishWithTimeout(pool, url, event)
       } catch (error) {
         response = {
           ok: false,
@@ -136,8 +166,17 @@ async function send(
   return responses
 }
 
-// Drafts no relay confirmed yet, by caller key. Module scope: survives remounts for the page session.
+// Drafts no relay confirmed yet, by caller key. Cleared automatically when sessionGeneration changes.
+let unconfirmedSession = getPublicationSessionGeneration()
 const unconfirmed = new Map<string, { event: NostrEvent; activityId: string; confirmed: boolean }>()
+
+function syncSession() {
+  const current = getPublicationSessionGeneration()
+  if (current !== unconfirmedSession) {
+    unconfirmedSession = current
+    unconfirmed.clear()
+  }
+}
 
 /**
  * Signs (signer wait visible) and publishes a user draft. Publishing the same `key` again after no
@@ -159,6 +198,7 @@ export async function signAndPublish({
   label: string
   onConfirmed?: (event: NostrEvent) => void
 }): Promise<NostrEvent> {
+  syncSession()
   const previous = unconfirmed.get(key)
   if (previous?.confirmed) {
     unconfirmed.delete(key)

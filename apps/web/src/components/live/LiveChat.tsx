@@ -31,7 +31,8 @@ import {
   type ChatAppearance,
 } from './chat-appearance'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
-import { RichTextContent } from '@/components/RichTextContent'
+import { useFollowSetContext } from '@/contexts/FollowSetContext'
+import { ChatContent } from './ChatContent'
 import { formatChatTime } from './chat-time'
 
 const LARGE_ZAP_SATS = 5000
@@ -41,11 +42,17 @@ function ChatMessage({
   appearance,
   relays,
   trust,
+  host,
+  viewer,
+  followed,
 }: {
   event: NostrEvent
   appearance: ChatAppearance
   relays: string[]
   trust: number | null | undefined
+  host: string
+  viewer?: string
+  followed: ReadonlySet<string>
 }) {
   const profile = useProfile({ pubkey: event.pubkey })
   const name = getDisplayName(profile, genUserName(event.pubkey))
@@ -95,11 +102,15 @@ function ChatMessage({
       <span aria-hidden="true" className="text-muted-foreground">
         :{' '}
       </span>
-      <RichTextContent
+      <ChatContent
         content={event.content}
-        authorPubkey={event.pubkey}
+        author={event.pubkey}
+        host={host}
+        viewer={viewer}
+        followed={followed}
+        score={trust}
+        images={appearance.images}
         emojiTags={event.tags}
-        inline
       />
     </li>
   )
@@ -109,10 +120,18 @@ function ZapMessage({
   zap,
   appearance,
   relays,
+  host,
+  viewer,
+  followed,
+  trust,
 }: {
   zap: ZapReceipt
   appearance: ChatAppearance
   relays: string[]
+  host: string
+  viewer?: string
+  followed: ReadonlySet<string>
+  trust?: number | null
 }) {
   const { t } = useTranslation()
   const profile = useProfile(zap.sender ? { pubkey: zap.sender } : undefined)
@@ -166,7 +185,15 @@ function ZapMessage({
         )}
         {zap.comment && (
           <div className="mt-1">
-            <RichTextContent content={zap.comment} authorPubkey={zap.sender} inline />
+            <ChatContent
+              content={zap.comment}
+              author={zap.sender}
+              host={host}
+              viewer={viewer}
+              followed={followed}
+              score={trust}
+              images={appearance.images}
+            />
           </div>
         )}
       </div>
@@ -196,6 +223,8 @@ export function LiveChat({ stream }: { stream: LiveStream }) {
     [eventStore, stream.hostPubkey]
   )
   const { user } = useCurrentUser()
+  const { followedPubkeys } = useFollowSetContext()
+  const followed = useMemo(() => new Set(followedPubkeys), [followedPubkeys])
   const hidden = useMemo(() => {
     const set = new Set(Object.keys(blocked ?? {}))
     if (appearance.hideMuted) {
@@ -204,12 +233,29 @@ export function LiveChat({ stream }: { stream: LiveStream }) {
     }
     return set
   }, [blocked, mutedPubkeys, hostMuteList, appearance.hideMuted])
+  // Resolve recipients' LNURL endpoints only once a zap receipt shows up.
+  const hasZaps = useMemo(() => events.some(event => event.kind === kinds.Zap), [events])
+  const recipients = useMemo(() => (hasZaps ? zapRecipients(stream) : []), [hasZaps, stream])
+  const endpoints = useZapEndpoints(recipients)
+  const chatRows = useMemo(
+    () => buildChatRows(events, stream, endpoints),
+    [events, stream, endpoints]
+  )
   const chatAuthors = useMemo(
-    () => [...new Set(events.filter(e => e.kind === 1311).map(e => e.pubkey))],
-    [events]
+    () =>
+      [
+        ...new Set(
+          chatRows.flatMap(row =>
+            row.type === 'chat' ? [row.event.pubkey] : row.zap.sender ? [row.zap.sender] : []
+          )
+        ),
+      ].filter(pubkey => pubkey !== user?.pubkey),
+    [chatRows, user?.pubkey]
   )
   const trustScores = useTrustScores(
-    appearance.showTrust || appearance.minTrust > 0 ? chatAuthors : []
+    appearance.showTrust || appearance.minTrust > 0 || appearance.images === 'trusted'
+      ? chatAuthors
+      : []
   )
   // Unscored accounts stay visible; the streamer and the viewer are never filtered by trust.
   const trustHidden = (pubkey: string) => {
@@ -218,20 +264,15 @@ export function LiveChat({ stream }: { stream: LiveStream }) {
     const score = trustScores.get(pubkey)
     return typeof score === 'number' && score < appearance.minTrust
   }
-  // Resolve recipients' LNURL endpoints only once a zap receipt shows up.
-  const hasZaps = useMemo(() => events.some(event => event.kind === kinds.Zap), [events])
-  const recipients = useMemo(() => (hasZaps ? zapRecipients(stream) : []), [hasZaps, stream])
-  const endpoints = useZapEndpoints(recipients)
-
   const rows = useMemo(
     () =>
-      buildChatRows(events, stream, endpoints).filter(row =>
+      chatRows.filter(row =>
         row.type === 'chat'
           ? !hidden.has(row.event.pubkey) && !trustHidden(row.event.pubkey)
           : !row.zap.sender || !hidden.has(row.zap.sender)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- trustHidden reads trustScores/minTrust
-    [events, stream, endpoints, hidden, trustScores, appearance.minTrust, user?.pubkey]
+    [chatRows, stream.hostPubkey, hidden, trustScores, appearance.minTrust, user?.pubkey]
   )
   // Who wrote last comes first in the `@` suggestions.
   const participants = useMemo(
@@ -314,6 +355,9 @@ export function LiveChat({ stream }: { stream: LiveStream }) {
                     appearance={appearance}
                     relays={relays}
                     trust={trustScores.get(row.event.pubkey)}
+                    host={stream.hostPubkey}
+                    viewer={user?.pubkey}
+                    followed={followed}
                   />
                 ) : (
                   <ZapMessage
@@ -321,6 +365,10 @@ export function LiveChat({ stream }: { stream: LiveStream }) {
                     zap={row.zap}
                     appearance={appearance}
                     relays={relays}
+                    host={stream.hostPubkey}
+                    viewer={user?.pubkey}
+                    followed={followed}
+                    trust={row.zap.sender ? trustScores.get(row.zap.sender) : null}
                   />
                 )
               )}

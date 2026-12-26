@@ -56,8 +56,10 @@ export interface MediaConfig {
 export interface AppConfig {
   /** Current theme */
   theme: Theme
-  /** Selected relays */
+  /** Selected video feed relays (local only, separate from NIP-65 kind 10002) */
   relays: Relay[]
+  /** Local private / backup relays (never published in NIP-65 kind 10002). Supports wss:// and loopback ws://. */
+  privateRelays?: string[]
   /** Selected video type */
   videoType: VideoType
   /** Blossom servers for file uploads */

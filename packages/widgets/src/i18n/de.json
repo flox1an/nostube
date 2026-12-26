@@ -35,6 +35,7 @@
     "copy": "Details kopieren",
     "copied": "Kopiert",
     "copyFailed": "Kopieren fehlgeschlagen. Markiere und kopiere die Details stattdessen.",
+    "clearDone": "Erledigte löschen",
     "nextAttempt": "Nächster Versuch: {{time}}",
     "serverLifetime": "Der Server arbeitet nach dem Schließen dieses Tabs weiter. Bereits bestätigte Kopien bleiben erhalten.",
     "browserLifetime": "Lass diesen Tab bis zum Abschluss geöffnet. Ausblenden hält den Vorgang nicht an; bereits gesendete Daten lassen sich nicht zurückholen.",

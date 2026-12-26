@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
 import { getSeenRelays } from 'applesauce-core/helpers/relays'
 import type { NostrEvent } from 'nostr-tools'
+import {
+  authorContentRelays,
+  commentReadRelays,
+  nip65InboxUrls,
+  nip65OutboxUrls,
+} from '@nostube/core/outbox-router'
 import { combineRelays } from '@/lib/utils'
 import { useReadRelays } from './useReadRelays'
 import { useUserRelays } from './useUserRelays'
@@ -12,7 +18,8 @@ const instance = getInstanceConfig()
 
 /**
  * Hook specifically for video pages.
- * Combines relays from nevent, video event, playlist event, and author.
+ * Routes via OutboxRouter (`commentReadRelays`): video source relays, author's NIP-65 Inbox,
+ * configured Video Feed read relays, and author's NIP-65 Outbox fallback.
  */
 export function useVideoPageRelays(params: {
   neventRelays?: string[]
@@ -22,7 +29,6 @@ export function useVideoPageRelays(params: {
 }): string[] {
   const { neventRelays, videoEvent, playlistEvent, authorPubkey } = params
 
-  // Memoize arrays to prevent new references on every render
   const stableNeventRelays = useMemo(() => neventRelays || [], [neventRelays])
   const stableAdditionalEvents = useMemo(
     () => (playlistEvent ? [playlistEvent] : []),
@@ -35,44 +41,26 @@ export function useVideoPageRelays(params: {
 
   return useMemo(() => {
     if (instance) return instanceRelays(instance)
-    const relaySources: string[][] = []
 
-    // 1. NIP-19 relays (nevent relays)
-    if (stableNeventRelays.length > 0) {
-      relaySources.push(stableNeventRelays)
-    }
-
-    // 2. Context event seen relays (video event)
+    const sourceRelays: string[] = [...stableNeventRelays]
     if (videoEvent) {
       const seenRelaysSet = getSeenRelays(videoEvent)
-      if (seenRelaysSet) {
-        relaySources.push(Array.from(seenRelaysSet))
-      }
+      if (seenRelaysSet) sourceRelays.push(...seenRelaysSet)
     }
-
-    // 3. Additional events seen relays (playlist event)
     for (const event of stableAdditionalEvents) {
       const seenRelaysSet = getSeenRelays(event)
-      if (seenRelaysSet) {
-        relaySources.push(Array.from(seenRelaysSet))
-      }
+      if (seenRelaysSet) sourceRelays.push(...seenRelaysSet)
     }
 
-    // 4. Author's NIP-65 outbox relays
-    if (authorRelays && authorRelays.length > 0) {
-      const outboxRelays = authorRelays.filter(r => r.write).map(r => r.url)
-      if (outboxRelays.length > 0) {
-        relaySources.push(outboxRelays)
-      }
-    }
+    const authorInbox = authorRelays ? nip65InboxUrls(authorRelays) : []
+    const authorOutbox = authorRelays ? nip65OutboxUrls(authorRelays) : []
 
-    // 5. User's configured read relays
-    relaySources.push(userReadRelays)
-
-    // 6. Preset fallback relays
-    relaySources.push(presetRelayUrls)
-
-    return combineRelays(relaySources)
+    return commentReadRelays({
+      videoSourceRelays: sourceRelays,
+      authorInbox,
+      feedReadRelays: combineRelays([userReadRelays, presetRelayUrls]),
+      authorOutbox,
+    })
   }, [
     stableNeventRelays,
     videoEvent,
@@ -85,8 +73,8 @@ export function useVideoPageRelays(params: {
 
 /**
  * Hook specifically for author pages.
- * Combines relays from nprofile, author's NIP-65 relays, and user config.
- * Always includes purplepag.es for better profile/relay list discovery.
+ * Routes via OutboxRouter (`authorContentRelays`): author's NIP-65 Outbox first, then
+ * hint relays and configured Video Feed read relays (plus METADATA_RELAYS for profile/NIP-65).
  */
 export function useAuthorPageRelays(params: {
   nprofileRelays?: string[]
@@ -94,7 +82,6 @@ export function useAuthorPageRelays(params: {
 }): string[] {
   const { nprofileRelays, authorPubkey } = params
 
-  // Memoize nprofileRelays to prevent new array creation
   const stableNprofileRelays = useMemo(() => nprofileRelays || [], [nprofileRelays])
 
   const userReadRelays = useReadRelays()
@@ -103,30 +90,14 @@ export function useAuthorPageRelays(params: {
 
   return useMemo(() => {
     if (instance) return instanceRelays(instance)
-    const relaySources: string[][] = []
 
-    // 1. NIP-19 relays (nprofile relays)
-    if (stableNprofileRelays.length > 0) {
-      relaySources.push(stableNprofileRelays)
-    }
+    const authorOutbox = authorRelays ? nip65OutboxUrls(authorRelays) : []
+    const routed = authorContentRelays({
+      authorOutbox,
+      hintRelays: stableNprofileRelays,
+      feedReadRelays: combineRelays([userReadRelays, presetRelayUrls]),
+    })
 
-    // 2. Author's NIP-65 outbox relays
-    if (authorRelays && authorRelays.length > 0) {
-      const outboxRelays = authorRelays.filter(r => r.write).map(r => r.url)
-      if (outboxRelays.length > 0) {
-        relaySources.push(outboxRelays)
-      }
-    }
-
-    // 3. User's configured read relays
-    relaySources.push(userReadRelays)
-
-    // 4. Preset fallback relays
-    relaySources.push(presetRelayUrls)
-
-    // 5. Always include METADATA_RELAYS for profile metadata and NIP-65 relay lists
-    relaySources.push(METADATA_RELAYS)
-
-    return combineRelays(relaySources)
+    return combineRelays([routed, METADATA_RELAYS])
   }, [stableNprofileRelays, authorRelays, userReadRelays, presetRelayUrls])
 }

@@ -10,4 +10,12 @@ describe('normalizeChatAppearance', () => {
     )
     expect(chosen).toMatchObject({ fontSize: 12, showTrust: true, hideMuted: true })
   })
+
+  it('defaults images to trusted and rejects invalid values', () => {
+    expect(normalizeChatAppearance({}).images).toBe('trusted')
+    expect(normalizeChatAppearance({ images: 'all' }).images).toBe('all')
+    expect(normalizeChatAppearance({ images: 'off' }).images).toBe('off')
+    expect(normalizeChatAppearance({ images: 'everywhere' }).images).toBe('trusted')
+    expect(normalizeChatAppearance({ images: 1 }).images).toBe('trusted')
+  })
 })

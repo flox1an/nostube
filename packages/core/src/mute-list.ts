@@ -1,7 +1,7 @@
 /**
- * NIP-51 mute lists (kind 10000): reading the public entries, editing one entry, and the
- * filter the site applies to comments. Only the public `p` (author) and `e` (event) tags are
- * read or edited; the encrypted private part (`content`) and every other tag stay as they are.
+ * NIP-51 mute lists (kind 10000): reading and editing public (`tags`) and decrypted private
+ * (`content`) entries while keeping both parts strictly separated in memory so updates never
+ * leak private entries into public `tags`.
  */
 import type { EventTemplate, NostrEvent } from 'nostr-tools'
 
@@ -15,6 +15,152 @@ export interface Muted {
   events: ReadonlySet<string>
 }
 
+export interface MuteEntries {
+  pubkeys: ReadonlySet<string>
+  events: ReadonlySet<string>
+  hashtags: ReadonlySet<string>
+  words: ReadonlySet<string>
+}
+
+export const EMPTY_MUTE_ENTRIES: MuteEntries = {
+  pubkeys: new Set(),
+  events: new Set(),
+  hashtags: new Set(),
+  words: new Set(),
+}
+
+/** True when ciphertext uses legacy NIP-04 format (`?iv=`). */
+export function isLegacyNip04Ciphertext(content: string): boolean {
+  return content.includes('?iv=')
+}
+
+function normalizeMuteValue(name: string, value: string): string {
+  const lower = value.trim().toLowerCase()
+  if (name === 't') return lower.replace(/^#+/, '')
+  return lower
+}
+
+/** Parses `p`, `e`, `t` (strip leading `#`), and `word` tags normalized to lowercase. */
+export function parseMuteTags(tags: readonly (readonly string[])[]): MuteEntries {
+  const pubkeys = new Set<string>()
+  const events = new Set<string>()
+  const hashtags = new Set<string>()
+  const words = new Set<string>()
+
+  for (const tag of tags) {
+    const name = tag[0]
+    const raw = tag[1]
+    if (!name || !raw) continue
+    const value = normalizeMuteValue(name, raw)
+    if (!value) continue
+
+    if (name === 'p') pubkeys.add(value)
+    else if (name === 'e') events.add(value)
+    else if (name === 't') hashtags.add(value)
+    else if (name === 'word') words.add(value)
+  }
+
+  return { pubkeys, events, hashtags, words }
+}
+
+/** Merges public and private mute entries into a single read-only view without mutating either. */
+export function mergeMuteEntries(a: MuteEntries, b: MuteEntries): MuteEntries {
+  if (b.pubkeys.size === 0 && b.events.size === 0 && b.hashtags.size === 0 && b.words.size === 0) {
+    return a
+  }
+  if (a.pubkeys.size === 0 && a.events.size === 0 && a.hashtags.size === 0 && a.words.size === 0) {
+    return b
+  }
+
+  return {
+    pubkeys: new Set([...a.pubkeys, ...b.pubkeys]),
+    events: new Set([...a.events, ...b.events]),
+    hashtags: new Set([...a.hashtags, ...b.hashtags]),
+    words: new Set([...a.words, ...b.words]),
+  }
+}
+
+/**
+ * Parses decrypted private NIP-51 `content` (JSON array of tag arrays).
+ * Returns `[]` if the plaintext is empty or invalid.
+ */
+export function parsePrivateMuteTags(plaintext: string): string[][] {
+  const trimmed = plaintext.trim()
+  if (!trimmed) return []
+
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (tag): tag is string[] =>
+        Array.isArray(tag) &&
+        tag.length >= 2 &&
+        typeof tag[0] === 'string' &&
+        typeof tag[1] === 'string'
+    )
+  } catch {
+    return []
+  }
+}
+
+/** Removes matching entries of `(name, value)` (case-insensitive) from private tag arrays. */
+export function removeFromPrivateMuteTags(
+  privateTags: readonly (readonly string[])[],
+  name: 'p' | 'e' | 't' | 'word',
+  value: string
+): { tags: string[][]; changed: boolean } {
+  const target = normalizeMuteValue(name, value)
+  let changed = false
+  const tags: string[][] = []
+
+  for (const tag of privateTags) {
+    if (tag[0] === name && tag[1] && normalizeMuteValue(name, tag[1]) === target) {
+      changed = true
+      continue
+    }
+    tags.push([...tag])
+  }
+
+  return { tags, changed }
+}
+
+/**
+ * Checks whether an item (video, short, live stream, comment, live chat message, or search hit)
+ * matches any muted `p` (pubkey or `liveHostPubkey`), `e` (id), `t` (hashtag), or `word`.
+ */
+export function isContentMuted(
+  item: {
+    id?: string
+    pubkey?: string
+    liveHostPubkey?: string
+    tags?: readonly (readonly string[])[]
+    text?: string
+  },
+  muted: MuteEntries
+): boolean {
+  if (item.pubkey && muted.pubkeys.has(item.pubkey.toLowerCase())) return true
+  if (item.liveHostPubkey && muted.pubkeys.has(item.liveHostPubkey.toLowerCase())) return true
+  if (item.id && muted.events.has(item.id.toLowerCase())) return true
+
+  if (muted.hashtags.size > 0 && item.tags) {
+    for (const tag of item.tags) {
+      if (tag[0] === 't' && tag[1]) {
+        const normalized = normalizeMuteValue('t', tag[1])
+        if (muted.hashtags.has(normalized)) return true
+      }
+    }
+  }
+
+  if (muted.words.size > 0 && item.text) {
+    const haystack = item.text.toLowerCase()
+    for (const word of muted.words) {
+      if (haystack.includes(word)) return true
+    }
+  }
+
+  return false
+}
+
 /** The public authors and events of the given lists; several lists apply as their union. */
 export function mutedOf(lists: readonly Pick<NostrEvent, 'tags'>[]): Muted {
   const pubkeys = new Set<string>()
@@ -22,8 +168,8 @@ export function mutedOf(lists: readonly Pick<NostrEvent, 'tags'>[]): Muted {
   for (const list of lists) {
     for (const [name, value] of list.tags) {
       if (!value) continue
-      if (name === 'p') pubkeys.add(value)
-      else if (name === 'e') events.add(value)
+      if (name === 'p') pubkeys.add(value.toLowerCase())
+      else if (name === 'e') events.add(value.toLowerCase())
     }
   }
   return { pubkeys, events }
@@ -31,7 +177,7 @@ export function mutedOf(lists: readonly Pick<NostrEvent, 'tags'>[]): Muted {
 
 /** True when the comment's author or the comment itself is muted. */
 export const isMuted = (comment: { id: string; pubkey: string }, muted: Muted) =>
-  muted.pubkeys.has(comment.pubkey) || muted.events.has(comment.id)
+  muted.pubkeys.has(comment.pubkey.toLowerCase()) || muted.events.has(comment.id.toLowerCase())
 
 /**
  * The next version of a list with one public entry added or removed. Kind 10000 is replaceable:
@@ -46,13 +192,15 @@ function edit(
   add: boolean,
   now: number
 ): EventTemplate {
+  const normalized = normalizeMuteValue(name, value)
   const current = list?.tags ?? []
-  const matches = (tag: string[]) => tag[0] === name && tag[1] === value
+  const matches = (tag: string[]) =>
+    tag[0] === name && tag[1] !== undefined && normalizeMuteValue(name, tag[1]) === normalized
   // An entry that is already there keeps its place and its extra fields (relay hints).
   const tags = add
     ? current.some(matches)
       ? current
-      : [...current, [name, value]]
+      : [...current, [name, normalized]]
     : current.filter(tag => !matches(tag))
   return {
     kind: MUTE_LIST_KIND,

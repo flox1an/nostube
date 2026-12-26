@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.115] - 2026-12-26
+
+### Added
+
+- Live chat can show linked images and animated GIFs. By default, images from trusted authors load automatically; other images require a click. Chat settings also offer always-on and off modes.
+- Separated relay management into three distinct roles: local Video Feed Relays, editable & publishable NIP-65 Inbox & Outbox relays (`kind 10002`), and local Private Relays (supports `wss://` and loopback `ws://127.0.0.1` / `ws://localhost`).
+- Pure `OutboxRouter` and NIP-65 codec in `@nostube/core/outbox-router` with 30-minute TTL caching and in-flight deduplication for author `kind 10002` lookups.
+- NIP-51 private mute list decryption (NIP-44 v2 and legacy NIP-04) with ciphertext caching, separate public/private memory state, and NIP-44 re-encryption on unmute.
+- Pure `DeliveryTracker` and `UnfinishedCallbacks` in `@nostube/core/delivery-tracker` with 8s per-relay send ceiling, per-relay attempt counters, 5s auto-expiry for fully confirmed items, a "Clear done" action in the Activity popover, and session invalidation on account switch/logout.
+
+### Changed
+
+- Syncing or editing NIP-65 `kind 10002` no longer modifies local Video Feed Relays (`config.relays`).
+- Interaction relay routing (`useInteractionRelays`, `useVideoPageRelays`, `useAuthorPageRelays`) now routes through the pure `OutboxRouter` matrix.
+- NIP-65 relay list (`kind 10002`) and mute list (`kind 10000`) publishes now appear with clear labels in the Activity popover.
+
 ## [0.2.114] - 2026-12-22
 
 ### Changed

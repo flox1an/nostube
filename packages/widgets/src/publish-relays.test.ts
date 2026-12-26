@@ -44,15 +44,18 @@ describe('publishRelays', () => {
     const activity = result.current[result.current.length - 1]
     expect(activity.status).toBe('partial')
     expect(activity.targets).toEqual([
-      { url: 'wss://a', status: 'confirmed', message: undefined },
-      { url: 'wss://b', status: 'timeout', message: 'Timeout has occurred' },
+      { url: 'wss://a', status: 'confirmed', message: undefined, attempts: 1 },
+      { url: 'wss://b', status: 'timeout', message: 'Timeout has occurred', attempts: 1 },
     ])
 
     await act(() => activity.retry!())
     expect(calls).toEqual(['wss://a', 'wss://b', 'wss://b'])
     const retried = result.current.find(a => a.id === activity.id)!
     expect(retried.status).toBe('success')
-    expect(retried.targets?.map(t => t.status)).toEqual(['confirmed', 'confirmed'])
+    expect(retried.targets?.map(t => [t.status, t.attempts])).toEqual([
+      ['confirmed', 1],
+      ['confirmed', 2],
+    ])
   })
 
   it('rejects with every relay answer when nothing confirmed, keeping blocked relays as failed', async () => {

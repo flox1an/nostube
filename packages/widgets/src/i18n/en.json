@@ -35,6 +35,7 @@
     "copy": "Copy details",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select and copy the details instead.",
+    "clearDone": "Clear done",
     "nextAttempt": "Next attempt: {{time}}",
     "serverLifetime": "The server keeps working if you close this tab. Already confirmed copies are kept.",
     "browserLifetime": "Keep this tab open until the work finishes. Hiding this status does not stop it; already sent data cannot be taken back.",

@@ -6,6 +6,8 @@ export interface ChatAppearance {
   showTrust: boolean
   /** Minimum personal trust score (0 = off); senders with a lower known score are hidden. */
   minTrust: number
+  /** Which chat images load automatically; see LiveChat for trust semantics. */
+  images: 'trusted' | 'all' | 'off'
 }
 
 export const DEFAULT_CHAT_APPEARANCE: ChatAppearance = {
@@ -15,6 +17,7 @@ export const DEFAULT_CHAT_APPEARANCE: ChatAppearance = {
   hideMuted: true,
   showTrust: true,
   minTrust: 0,
+  images: 'trusted',
 }
 
 /** Phones: larger text, no trust badges to save width. */
@@ -47,5 +50,9 @@ export function normalizeChatAppearance(
       'minTrust' in stored && [0, 0.2, 0.4, 0.7].includes(Number(stored.minTrust))
         ? Number(stored.minTrust)
         : defaults.minTrust,
+    images:
+      'images' in stored && ['trusted', 'all', 'off'].includes(String(stored.images))
+        ? (stored.images as ChatAppearance['images'])
+        : defaults.images,
   }
 }

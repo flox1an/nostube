@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, Settings2, Shield } from 'lucide-react'
+import { ChevronDown, ExternalLink, Settings2, Shield } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@nostube/widgets/components/button'
 import {
@@ -156,17 +156,59 @@ export function LiveChatSettings({
                 {t('liveChat.minTrustHint', 'Web of Trust score; unscored accounts stay visible')}
               </span>
             </span>
-            <select
-              aria-label={t('liveChat.minTrust', 'Minimum trust')}
-              value={appearance.minTrust}
-              onChange={event => onChange({ ...appearance, minTrust: Number(event.target.value) })}
-              className="h-8 rounded-md border bg-background px-2 text-sm"
-            >
-              <option value={0}>{t('liveChat.trustOff', 'Off')}</option>
-              <option value={0.2}>20 %</option>
-              <option value={0.4}>40 %</option>
-              <option value={0.7}>70 %</option>
-            </select>
+            <span className="relative shrink-0">
+              <select
+                aria-label={t('liveChat.minTrust', 'Minimum trust')}
+                value={appearance.minTrust}
+                onChange={event =>
+                  onChange({ ...appearance, minTrust: Number(event.target.value) })
+                }
+                className="h-8 appearance-none rounded-md border bg-background pl-2 pr-7 text-sm text-foreground"
+              >
+                <option value={0}>{t('liveChat.trustOff', 'Off')}</option>
+                <option value={0.2}>20 %</option>
+                <option value={0.4}>40 %</option>
+                <option value={0.7}>70 %</option>
+              </select>
+              <ChevronDown
+                aria-hidden
+                className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2"
+              />
+            </span>
+          </label>
+          <label className="block space-y-2 text-sm">
+            <span className="flex items-center justify-between gap-4">
+              <span>
+                {t('liveChat.images', 'Chat images')}
+                <span className="block text-xs text-muted-foreground">
+                  {t(
+                    'liveChat.imagesHint',
+                    'Trusted loads images from you, the host, accounts you follow and medium/high trust; other images open on click.'
+                  )}
+                </span>
+              </span>
+              <span className="relative shrink-0">
+                <select
+                  aria-label={t('liveChat.images', 'Chat images')}
+                  value={appearance.images}
+                  onChange={event =>
+                    onChange({
+                      ...appearance,
+                      images: event.target.value as ChatAppearance['images'],
+                    })
+                  }
+                  className="h-8 appearance-none rounded-md border bg-background pl-2 pr-7 text-sm text-foreground"
+                >
+                  <option value="trusted">{t('liveChat.imagesTrusted', 'Trusted')}</option>
+                  <option value="all">{t('liveChat.imagesAll', 'All')}</option>
+                  <option value="off">{t('liveChat.imagesOff', 'Off')}</option>
+                </select>
+                <ChevronDown
+                  aria-hidden
+                  className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2"
+                />
+              </span>
+            </span>
           </label>
           <Button type="button" variant="outline" className="w-full" onClick={() => onChange({})}>
             {t('liveChat.resetAppearance', 'Reset appearance')}

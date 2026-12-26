@@ -1,11 +1,25 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { use$, useEventStore } from 'applesauce-react/hooks'
-import { ActionsContext } from 'applesauce-react/providers'
-import type { Action, ActionRunner } from 'applesauce-actions'
-import { MuteListFactory } from 'applesauce-common/factories'
 import { getPublicMutedThings } from 'applesauce-common/helpers'
+import { publishRelays } from '@nostube/widgets/publish-relays'
+import {
+  EMPTY_MUTE_ENTRIES,
+  isLegacyNip04Ciphertext,
+  mergeMuteEntries,
+  MUTE_LIST_KIND,
+  parseMuteTags,
+  parsePrivateMuteTags,
+  removeFromPrivateMuteTags,
+  type MuteEntries,
+} from '@nostube/core/mute-list'
+import { nip65InboxUrls, nip65OutboxUrls, privateListRelays } from '@nostube/core/outbox-router'
 import { kinds, type NostrEvent } from 'nostr-tools'
 import { useCurrentUser } from './useCurrentUser'
+import { useAppContext } from './useAppContext'
+import { useUserRelaysContext } from '@/contexts/UserRelaysContext'
+import { METADATA_RELAYS } from '@/constants/relays'
+import { relayPool } from '@/nostr/core'
+import { nowInSecs } from '@/lib/utils'
 
 const STORAGE_PREFIX = 'nostube_muted_pubkeys'
 const MUTED_PUBKEYS_CHANGED_EVENT = 'nostube:muted-pubkeys-changed'
@@ -39,66 +53,75 @@ function writeMutedPubkeys(key: string, pubkeys: string[]) {
 }
 
 /**
- * The muted pubkeys a surface should hide: the published NIP-51 list plus any
- * local mutes made before this client switched to kind 10000 (or while signed
- * out). Local ones keep hiding content until the next mute action migrates them.
+ * The muted pubkeys a surface should hide: the published NIP-51 list (public + optionally
+ * decrypted private entries) plus any local mutes made before switching to kind 10000 (or
+ * while signed out).
  */
 export function resolveMutedPubkeys(
   muteList: NostrEvent | undefined,
-  localPubkeys: string[]
+  localPubkeys: string[],
+  privatePubkeys: readonly string[] = EMPTY
 ): string[] {
   const published = muteList ? Array.from(getPublicMutedThings(muteList).pubkeys) : EMPTY
-  if (published.length === 0) return localPubkeys
-  if (localPubkeys.length === 0) return published
-  return Array.from(new Set([...published, ...localPubkeys]))
-}
-
-/**
- * Adds and removes pubkeys from the signed-in user's mute list in a single
- * event. Batched on purpose: migrating leftover local mutes one `MuteUser`
- * action at a time would prompt the signer once per pubkey and risk two list
- * versions sharing a `created_at` second, where relays keep only one of them.
- */
-function MutateMuteList(add: string[], remove: string[]): Action {
-  return async ({ user, signer, publish }) => {
-    const [muteList, outboxes] = await Promise.all([
-      user.replaceable(kinds.Mutelist).$first(1000, undefined),
-      user.outboxes$.$first(1000, undefined),
+  if (published.length === 0 && privatePubkeys.length === 0) return localPubkeys
+  if (localPubkeys.length === 0 && privatePubkeys.length === 0) return published
+  return Array.from(
+    new Set([
+      ...published.map(p => p.toLowerCase()),
+      ...privatePubkeys.map(p => p.toLowerCase()),
+      ...localPubkeys.map(p => p.toLowerCase()),
     ])
+  )
+}
 
-    // The factory is immutable: every step returns a new one, so reassign or
-    // the edits are dropped and an unchanged list gets signed.
-    let factory = muteList ? MuteListFactory.modify(muteList) : MuteListFactory.create()
-    if (add.length > 0) factory = factory.addUser(add)
-    if (remove.length > 0) factory = factory.removeUser(remove)
+async function decryptMuteContent(
+  signer: NonNullable<ReturnType<typeof useCurrentUser>['user']>['signer'],
+  ownPubkey: string,
+  content: string
+): Promise<string[][]> {
+  if (!content.trim()) return []
 
-    await publish(await factory.sign(signer), outboxes)
+  let plaintext: string
+  if (isLegacyNip04Ciphertext(content)) {
+    if (!signer.nip04?.decrypt) return []
+    plaintext = await signer.nip04.decrypt(ownPubkey, content)
+  } else {
+    if (!signer.nip44?.decrypt) return []
+    plaintext = await signer.nip44.decrypt(ownPubkey, content)
   }
+
+  return parsePrivateMuteTags(plaintext)
 }
 
 /**
- * Mute list for the current user. Muted users' videos and comments are hidden
- * across the app (see `useReportedPubkeys`).
- *
- * Signed in, the list is the NIP-51 kind 10000 mute list, so mutes follow the
- * account across devices and other Nostr clients. Signed out there is no signer
- * to publish with, so mutes stay in localStorage until the user logs in and
- * mutes someone, which migrates them into the published list.
+ * Mute list for the current user (NIP-51 `kind 10000`, public + encrypted private entries).
+ * Public and private entries stay separated in memory so updates never leak private entries
+ * into public `tags`. Private content is cached by ciphertext to avoid redundant decryption.
+ * Syncs and publishes with Private Relays prioritized ahead of public relays.
  */
 export function useMutedPubkeys() {
   const { user } = useCurrentUser()
+  const { config } = useAppContext()
+  const { ownNip65Relays } = useUserRelaysContext()
   const pubkey = user?.pubkey
+  const signer = user?.signer
   const eventStore = useEventStore()
-  const actionRunner = useContext(ActionsContext) as ActionRunner | undefined
 
   const storageKey = useMemo(() => getStorageKey(pubkey), [pubkey])
   const [localPubkeys, setLocalPubkeys] = useState<string[]>(() => readMutedPubkeys(storageKey))
+  const [privateTags, setPrivateTags] = useState<string[][]>([])
+  const lastCiphertextRef = useRef<string | null>(null)
 
   const [loadedKey, setLoadedKey] = useState(storageKey)
   if (loadedKey !== storageKey) {
     setLoadedKey(storageKey)
     setLocalPubkeys(readMutedPubkeys(storageKey))
+    setPrivateTags([])
   }
+
+  useEffect(() => {
+    lastCiphertextRef.current = null
+  }, [storageKey])
 
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -122,48 +145,208 @@ export function useMutedPubkeys() {
     }
   }, [storageKey])
 
-  // The store's event loader fetches the list from relays when it is missing.
+  // Target relays for private list sync/publish: Private Relays first!
+  const targetRelays = useMemo(
+    () =>
+      privateListRelays({
+        privateRelays: config.privateRelays,
+        ownOutbox: nip65OutboxUrls(ownNip65Relays),
+        ownInbox: nip65InboxUrls(ownNip65Relays),
+        configuredReadRelays: config.relays.filter(r => r.tags.includes('read')).map(r => r.url),
+        configuredWriteRelays: config.relays.filter(r => r.tags.includes('write')).map(r => r.url),
+        metadataRelays: METADATA_RELAYS,
+      }),
+    [config.privateRelays, config.relays, ownNip65Relays]
+  )
+
+  // Sync kind 10000 immediately against private relays + public relays (including when a private relay is added).
+  const targetRelaysKey = targetRelays.join(',')
+  useEffect(() => {
+    if (!pubkey || !targetRelaysKey) return
+    const sub = relayPool
+      .request(targetRelays, { kinds: [MUTE_LIST_KIND], authors: [pubkey], limit: 1 })
+      .subscribe({
+        next: event => eventStore.add(event),
+        error: () => {
+          // Graceful fallback: keep whatever is already in the store.
+        },
+      })
+    return () => sub.unsubscribe()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pubkey, targetRelaysKey, eventStore])
+
   const muteList = use$(
     () => (pubkey ? eventStore.replaceable(kinds.Mutelist, pubkey) : undefined),
     [pubkey, eventStore]
   )
 
+  // Decrypt private mute content when ciphertext changes; fall back gracefully to public-only.
+  useEffect(() => {
+    if (!pubkey || !signer || !muteList) return
+    const content = muteList.content ?? ''
+    if (content === lastCiphertextRef.current) return
+
+    let cancelled = false
+    if (!content.trim()) {
+      lastCiphertextRef.current = content
+      void Promise.resolve().then(() => {
+        if (!cancelled) setPrivateTags([])
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    decryptMuteContent(signer, pubkey, content)
+      .then(tags => {
+        if (cancelled) return
+        lastCiphertextRef.current = content
+        setPrivateTags(tags)
+      })
+      .catch(err => {
+        if (cancelled) return
+        console.warn('[useMutedPubkeys] Failed to decrypt private mute list:', err)
+        // Leave lastCiphertextRef unchanged only if transient? Cache to avoid nagging external signers.
+        lastCiphertextRef.current = content
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [muteList, pubkey, signer])
+
+  const publicEntries = useMemo<MuteEntries>(
+    () => (muteList ? parseMuteTags(muteList.tags) : EMPTY_MUTE_ENTRIES),
+    [muteList]
+  )
+
+  const privateEntries = useMemo<MuteEntries>(
+    () => (privateTags.length > 0 ? parseMuteTags(privateTags) : EMPTY_MUTE_ENTRIES),
+    [privateTags]
+  )
+
+  const muteEntries = useMemo<MuteEntries>(
+    () => mergeMuteEntries(publicEntries, privateEntries),
+    [publicEntries, privateEntries]
+  )
+
   const mutedPubkeys = useMemo(
-    () => resolveMutedPubkeys(muteList, localPubkeys),
-    [muteList, localPubkeys]
+    () => resolveMutedPubkeys(muteList, localPubkeys, Array.from(privateEntries.pubkeys)),
+    [muteList, localPubkeys, privateEntries.pubkeys]
+  )
+
+  const publishMuteList = useCallback(
+    async (tags: string[][], content: string) => {
+      if (!pubkey || !signer) throw new Error('Signer is required to update mute list')
+      const template = {
+        kind: MUTE_LIST_KIND,
+        created_at: Math.max(nowInSecs(), (muteList?.created_at ?? 0) + 1),
+        tags: tags.map(t => [...t]),
+        content,
+      }
+      const signed = await signer.signEvent(template)
+      eventStore.add(signed)
+      await publishRelays({
+        pool: relayPool,
+        event: signed,
+        relays: targetRelays,
+        label: 'Mute list',
+      })
+    },
+    [eventStore, muteList?.created_at, pubkey, signer, targetRelays]
   )
 
   const mutePubkey = useCallback(
     async (target: string) => {
+      const normalized = target.trim().toLowerCase()
       const local = readMutedPubkeys(storageKey)
 
-      if (!pubkey || !actionRunner) {
-        if (!local.includes(target)) writeMutedPubkeys(storageKey, [...local, target])
+      if (!pubkey || !signer) {
+        if (!local.includes(normalized)) writeMutedPubkeys(storageKey, [...local, normalized])
         return
       }
 
-      // Carry pre-NIP-51 local mutes into the published list on the way past.
-      await actionRunner.run(MutateMuteList, [target, ...local.filter(p => p !== target)], [])
+      const toAdd = [normalized, ...local.map(p => p.toLowerCase())].filter(
+        (p, i, arr) =>
+          arr.indexOf(p) === i && !publicEntries.pubkeys.has(p) && !privateEntries.pubkeys.has(p)
+      )
+
+      if (toAdd.length === 0) {
+        if (local.length > 0) writeMutedPubkeys(storageKey, [])
+        return
+      }
+
+      // Keep event.content (encrypted private entries) strictly untouched on mute.
+      const nextTags = [...(muteList?.tags ?? []).map(t => [...t]), ...toAdd.map(p => ['p', p])]
+      await publishMuteList(nextTags, muteList?.content ?? '')
       if (local.length > 0) writeMutedPubkeys(storageKey, [])
     },
-    [pubkey, actionRunner, storageKey]
+    [
+      muteList?.content,
+      muteList?.tags,
+      privateEntries.pubkeys,
+      pubkey,
+      publicEntries.pubkeys,
+      publishMuteList,
+      signer,
+      storageKey,
+    ]
   )
 
   const unmutePubkey = useCallback(
     async (target: string) => {
+      const normalized = target.trim().toLowerCase()
       const local = readMutedPubkeys(storageKey)
-      if (local.includes(target)) {
+      if (local.some(p => p.toLowerCase() === normalized)) {
         writeMutedPubkeys(
           storageKey,
-          local.filter(p => p !== target)
+          local.filter(p => p.toLowerCase() !== normalized)
         )
       }
 
-      if (!pubkey || !actionRunner) return
-      await actionRunner.run(MutateMuteList, [], [target])
+      if (!pubkey || !signer) return
+
+      const nextPublicTags = (muteList?.tags ?? [])
+        .filter(tag => !(tag[0] === 'p' && tag[1]?.toLowerCase() === normalized))
+        .map(tag => [...tag])
+      const publicChanged = nextPublicTags.length !== (muteList?.tags ?? []).length
+
+      let nextContent = muteList?.content ?? ''
+      let nextPrivateTags = privateTags
+      let privateChanged = false
+
+      if (privateTags.length > 0 && privateEntries.pubkeys.has(normalized)) {
+        const result = removeFromPrivateMuteTags(privateTags, 'p', normalized)
+        if (result.changed) {
+          privateChanged = true
+          nextPrivateTags = result.tags
+          if (result.tags.length === 0) {
+            nextContent = ''
+          } else if (signer.nip44?.encrypt) {
+            nextContent = await signer.nip44.encrypt(pubkey, JSON.stringify(result.tags))
+          }
+        }
+      }
+
+      if (!publicChanged && !privateChanged) return
+
+      await publishMuteList(nextPublicTags, nextContent)
+      if (privateChanged) {
+        lastCiphertextRef.current = nextContent
+        setPrivateTags(nextPrivateTags)
+      }
     },
-    [pubkey, actionRunner, storageKey]
+    [
+      muteList?.content,
+      muteList?.tags,
+      privateEntries.pubkeys,
+      privateTags,
+      pubkey,
+      publishMuteList,
+      signer,
+      storageKey,
+    ]
   )
 
-  return { mutedPubkeys, mutePubkey, unmutePubkey } as const
+  return { mutedPubkeys, muteEntries, mutePubkey, unmutePubkey } as const
 }

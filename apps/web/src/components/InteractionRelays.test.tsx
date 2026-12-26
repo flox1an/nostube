@@ -63,7 +63,8 @@ describe('author relay discovery for interactions', () => {
     await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
     expect(loader).toHaveBeenCalledTimes(1)
     expect(loader.mock.calls[0][1]).toEqual({ kinds: [10002], authors: [author], limit: 1 })
-    expect(publish.mock.calls[0][0].relays).toEqual(['wss://inbox.example', 'wss://mine.example'])
+    // OutboxRouter reactionPublishRelays order: configured write relays, own outbox, recipient inbox
+    expect(publish.mock.calls[0][0].relays).toEqual(['wss://mine.example', 'wss://inbox.example'])
   })
 
   it('still publishes to the write relays when the lookup fails', async () => {

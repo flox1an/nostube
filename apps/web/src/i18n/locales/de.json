@@ -1507,6 +1507,11 @@
     "minTrust": "Mindestvertrauen",
     "minTrustHint": "Web-of-Trust-Wert; Konten ohne Wert bleiben sichtbar",
     "trustOff": "Aus",
+    "images": "Chat-Bilder",
+    "imagesHint": "Vertrauenswürdig lädt Bilder von dir, dem Host, gefolgten Konten sowie Konten mit mittlerem/hohem Vertrauen; andere Bilder öffnen per Klick.",
+    "imagesTrusted": "Vertrauenswürdig",
+    "imagesAll": "Alle",
+    "imagesOff": "Aus",
     "resetAppearance": "Darstellung zurücksetzen",
     "suggestions": "Vorschläge",
     "emotes": {

@@ -1517,6 +1517,11 @@
     "minTrust": "Minimum trust",
     "minTrustHint": "Web of Trust score; unscored accounts stay visible",
     "trustOff": "Off",
+    "images": "Chat images",
+    "imagesHint": "Trusted loads images from you, the host, accounts you follow and medium/high trust; other images open on click.",
+    "imagesTrusted": "Trusted",
+    "imagesAll": "All",
+    "imagesOff": "Off",
     "resetAppearance": "Reset appearance",
     "suggestions": "Suggestions",
     "emotes": {

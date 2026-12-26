@@ -1,22 +1,30 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { invalidatePublicationSession } from '@nostube/widgets/publication'
 import { useAppContext } from '@/hooks/useAppContext'
-import { useUserRelaysContext } from '@/contexts/UserRelaysContext'
-import { type RelayTag } from '@nostube/core'
+import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { normalizeRelayUrl } from '@/lib/utils'
 
 /**
- * Keeps the app config relay list in sync with the logged-in account's relay list.
- * Mirrors the BlossomServerSync behavior by merging new relays into config (without removing user additions).
+ * Normalizes and deduplicates the local Video Feed Relay list (`config.relays`), and
+ * invalidates the in-memory outgoing delivery tracker on account switch or logout.
+ *
+ * By cross-client spec (RELAY_OUTBOX_SPEC.md §1), Video Feed Relays stay strictly
+ * separate from the user's public NIP-65 `kind 10002` Inbox/Outbox list and local
+ * Private Relays. Syncing or editing `kind 10002` never mutates `config.relays`.
  */
 export function UserRelaySync() {
-  const { relays } = useUserRelaysContext()
   const { updateConfig } = useAppContext()
+  const { user } = useCurrentUser()
+  const prevPubkeyRef = useRef<string | undefined>(user?.pubkey)
 
   useEffect(() => {
-    if (!relays || relays.length === 0) {
-      return
+    if (prevPubkeyRef.current !== user?.pubkey) {
+      prevPubkeyRef.current = user?.pubkey
+      invalidatePublicationSession()
     }
+  }, [user?.pubkey])
 
+  useEffect(() => {
     updateConfig(currentConfig => {
       const existingRelays = currentConfig.relays || []
       const dedupedRelays: typeof existingRelays = []
@@ -25,7 +33,10 @@ export function UserRelaySync() {
 
       for (const relay of existingRelays) {
         const normalizedUrl = normalizeRelayUrl(relay.url)
-        if (!normalizedUrl) continue
+        if (!normalizedUrl) {
+          changed = true
+          continue
+        }
 
         if (relay.url !== normalizedUrl) {
           changed = true
@@ -47,26 +58,6 @@ export function UserRelaySync() {
         seenUrls.add(normalizedUrl)
       }
 
-      relays.forEach(userRelay => {
-        const normalizedUrl = normalizeRelayUrl(userRelay.url)
-        if (!normalizedUrl || seenUrls.has(normalizedUrl)) {
-          return
-        }
-
-        const tags: RelayTag[] = []
-        if (userRelay.read) tags.push('read')
-        if (userRelay.write) tags.push('write')
-        const normalizedTags = tags.length > 0 ? tags : (['read', 'write'] as RelayTag[])
-
-        dedupedRelays.push({
-          url: normalizedUrl,
-          name: normalizedUrl.replace(/^wss?:\/\//, ''),
-          tags: normalizedTags,
-        })
-        seenUrls.add(normalizedUrl)
-        changed = true
-      })
-
       if (!changed) {
         return currentConfig
       }
@@ -76,7 +67,7 @@ export function UserRelaySync() {
         relays: dedupedRelays,
       }
     })
-  }, [relays, updateConfig])
+  }, [updateConfig])
 
   return null
 }

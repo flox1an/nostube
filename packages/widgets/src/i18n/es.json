@@ -35,6 +35,7 @@
     "copy": "Copiar detalles",
     "copied": "Copiado",
     "copyFailed": "No se pudo copiar. Selecciona y copia los detalles manualmente.",
+    "clearDone": "Borrar completados",
     "nextAttempt": "Próximo intento: {{time}}",
     "serverLifetime": "El servidor sigue trabajando si cierras esta pestaña. Las copias ya confirmadas se conservan.",
     "browserLifetime": "Mantén esta pestaña abierta hasta que termine el trabajo. Ocultar este estado no lo detiene; los datos ya enviados no se pueden recuperar.",

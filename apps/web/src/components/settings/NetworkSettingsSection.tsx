@@ -17,9 +17,17 @@ import {
 } from '@nostube/widgets/components/dropdown-menu'
 import { toast } from '@/hooks/useToast'
 import { type RelayTag, type CachingServer } from '@nostube/core'
+import {
+  nip65ListsEqual,
+  normalizePrivateRelayUrl,
+  normalizePublicRelayUrl,
+  type Nip65RelayConfig,
+} from '@nostube/core/outbox-router'
 import { ViewTrackingSettingsSection } from './ViewTrackingSettingsSection'
 import { BlossomServersSection } from './BlossomServersSection'
 import { usePrivateRelays } from '@/contexts/PrivateRelaysContext'
+import { useUserRelaysContext } from '@/contexts/UserRelaysContext'
+import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { SEARCH_SERVICE_URL } from '@/lib/search-client'
 import { normalizeBrowseRelay, relaySource } from '@/lib/relay-browsing'
 import { BrowseButton, BrowseSourcesSettings } from './BrowseSourcesSettings'
@@ -97,7 +105,30 @@ function CollapsibleSection({
   )
 }
 
-// ─── Relays ──────────────────────────────────────────
+// ─── Relay connection status dot ────────────────────
+
+function RelayStatusDot({ url }: { url: string }) {
+  const { pool } = useAppContext()
+  const [connected, setConnected] = useState(false)
+
+  useEffect(() => {
+    if (!pool || !url) return
+    const sub = pool.relay(url).connected$.subscribe(setConnected)
+    return () => sub.unsubscribe()
+  }, [pool, url])
+
+  return (
+    <span
+      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+        connected ? 'bg-green-500' : 'bg-muted-foreground/40'
+      }`}
+      title={connected ? 'Connected' : 'Disconnected'}
+      aria-label={connected ? 'Connected' : 'Disconnected'}
+    />
+  )
+}
+
+// ─── 1. Video Feed Relays (local only) ───────────────
 
 function RelaysSubSection() {
   const { t } = useTranslation()
@@ -106,7 +137,6 @@ function RelaysSubSection() {
   const [newRelayUrl, setNewRelayUrl] = useState('')
   const [addError, setAddError] = useState<string | null>(null)
 
-  // Explicit Settings action: the relay becomes a device default for reading and writing.
   const handleAddRelay = () => {
     if (!newRelayUrl.trim()) return
     let url: string
@@ -171,28 +201,15 @@ function RelaysSubSection() {
   }
 
   const availableTags: RelayTag[] = ['read', 'write']
-  const readRelayCount = config.relays.filter(r => r.tags.includes('read')).length
-  const writeRelayCount = config.relays.filter(r => r.tags.includes('write')).length
-  const showSizeWarning = readRelayCount > 4 || writeRelayCount > 4
 
   return (
     <>
       <p className="text-sm text-muted-foreground">
         {t('settings.relays.deviceNote', {
           defaultValue:
-            "Nostube reads from and publishes to these relays on this device. When you're logged in, relays from your account's relay list (NIP-65) are added here automatically. Changes here aren't published to that list, and removed account relays can be added again.",
+            'Custom relays used to load your video feeds. Separate from your personal NIP-65 Inbox/Outbox list and Private Relays.',
         })}
       </p>
-      {showSizeWarning && (
-        <div className="rounded-md border border-yellow-500/50 bg-yellow-500/10 p-3">
-          <p className="text-sm text-yellow-600 dark:text-yellow-400">
-            <strong>NIP-65 Recommendation:</strong> Consider keeping your relay list small (2-4
-            read, 2-4 write relays).
-            {readRelayCount > 4 && ` Currently: ${readRelayCount} read relays.`}
-            {writeRelayCount > 4 && ` Currently: ${writeRelayCount} write relays.`}
-          </p>
-        </div>
-      )}
       {config.relays.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('settings.relays.noRelays')}</p>
       ) : (
@@ -201,6 +218,7 @@ function RelaysSubSection() {
             {config.relays.map(relay => (
               <li key={relay.url} className="flex items-center justify-between text-sm gap-2">
                 <div className="flex items-center gap-2 min-w-0">
+                  <RelayStatusDot url={relay.url} />
                   <span className="truncate">{relay.name || relay.url}</span>
                   <div className="flex gap-1 shrink-0">
                     {(relay.tags || []).map(tag => (
@@ -286,7 +304,7 @@ function RelaysSubSection() {
             className="min-h-11 sm:min-h-9"
             disabled={!newRelayUrl.trim()}
           >
-            {t('settings.relays.addReadWrite', { defaultValue: 'Add as Read & Write' })}
+            {t('settings.relays.addReadWrite', { defaultValue: 'Add' })}
           </Button>
         </div>
         {addError && (
@@ -298,6 +316,289 @@ function RelaysSubSection() {
       <Button variant="outline" size="sm" onClick={handleResetRelays}>
         {t('settings.relays.resetButton')}
       </Button>
+    </>
+  )
+}
+
+// ─── 2. Inbox & Outbox Relays (NIP-65 kind 10002) ────
+
+function Nip65RelaysSubSection() {
+  const { user } = useCurrentUser()
+  const { ownNip65Relays, isLoading, canPublish, publishNip65Relays } = useUserRelaysContext()
+  const [draft, setDraft] = useState<Nip65RelayConfig[]>(ownNip65Relays)
+  const [syncedKey, setSyncedKey] = useState(() => JSON.stringify(ownNip65Relays))
+  const [newRelayUrl, setNewRelayUrl] = useState('')
+  const [addError, setAddError] = useState<string | null>(null)
+  const [isPublishing, setIsPublishing] = useState(false)
+
+  const currentSyncedKey = JSON.stringify(ownNip65Relays)
+  if (currentSyncedKey !== syncedKey) {
+    setSyncedKey(currentSyncedKey)
+    setDraft(ownNip65Relays)
+  }
+
+  const isDirty = !nip65ListsEqual(draft, ownNip65Relays)
+  const canSave = canPublish && draft.length > 0 && isDirty && !isPublishing
+
+  const handleToggleFlag = (url: string, flag: 'read' | 'write') => {
+    setDraft(prev =>
+      prev.map(entry => {
+        if (entry.url !== url) return entry
+        const next = { ...entry, [flag]: !entry[flag] }
+        // Prevent unchecking both Inbox and Outbox on the same row.
+        if (!next.read && !next.write) return entry
+        return next
+      })
+    )
+  }
+
+  const handleAddRelay = () => {
+    const normalized = normalizePublicRelayUrl(newRelayUrl)
+    if (!normalized) {
+      setAddError('Enter a valid public wss:// relay URL (loopback addresses are excluded).')
+      return
+    }
+    if (draft.some(r => r.url === normalized)) {
+      setAddError('This relay is already in your NIP-65 list.')
+      return
+    }
+    setDraft(prev => [...prev, { url: normalized, read: true, write: true }])
+    setNewRelayUrl('')
+    setAddError(null)
+  }
+
+  const handleRemoveRelay = (url: string) => {
+    setDraft(prev => prev.filter(r => r.url !== url))
+  }
+
+  const handlePublish = async () => {
+    setIsPublishing(true)
+    try {
+      const saved = await publishNip65Relays(draft)
+      setDraft(saved)
+      toast({ title: 'NIP-65 relay list published' })
+    } catch (cause) {
+      toast({
+        title: 'Could not publish NIP-65 relay list',
+        description: cause instanceof Error ? cause.message : 'Unknown error',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsPublishing(false)
+    }
+  }
+
+  if (!user) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Sign in to view, edit, and publish your personal NIP-65 Inbox &amp; Outbox relay list.
+      </p>
+    )
+  }
+
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Outbox: where you publish videos, comments &amp; updates. Inbox: where others send replies,
+        mentions &amp; zaps to you.
+      </p>
+
+      {isLoading && draft.length === 0 ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderIcon className="h-4 w-4 animate-spin" />
+          Loading NIP-65 relay list…
+        </div>
+      ) : draft.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No NIP-65 relays configured yet.</p>
+      ) : (
+        <ScrollArea className="w-full rounded-md border p-3">
+          <ul className="space-y-2">
+            {draft.map(relay => (
+              <li key={relay.url} className="flex items-center justify-between gap-2 text-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <RelayStatusDot url={relay.url} />
+                  <span className="truncate">{relay.url}</span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    variant={relay.read ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => handleToggleFlag(relay.url, 'read')}
+                    aria-pressed={relay.read}
+                  >
+                    Inbox
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={relay.write ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => handleToggleFlag(relay.url, 'write')}
+                    aria-pressed={relay.write}
+                  >
+                    Outbox
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => handleRemoveRelay(relay.url)}
+                    aria-label={`Remove ${relay.url}`}
+                  >
+                    <XIcon className="h-4 w-4" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
+      )}
+
+      <div className="space-y-1.5">
+        <Label htmlFor="add-nip65-relay-url">Relay URL (wss://)</Label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            id="add-nip65-relay-url"
+            placeholder="wss://relay.example.com"
+            value={newRelayUrl}
+            onChange={e => {
+              setNewRelayUrl(e.target.value)
+              setAddError(null)
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') handleAddRelay()
+            }}
+            className="flex-1"
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 sm:min-h-9"
+            disabled={!newRelayUrl.trim()}
+            onClick={handleAddRelay}
+          >
+            Add
+          </Button>
+        </div>
+        {addError && (
+          <p role="alert" className="text-sm text-destructive">
+            {addError}
+          </p>
+        )}
+      </div>
+
+      <Button size="sm" disabled={!canSave} onClick={() => void handlePublish()}>
+        {isPublishing && <LoaderIcon className="mr-2 h-4 w-4 animate-spin" />}
+        Save &amp; publish NIP-65
+      </Button>
+    </>
+  )
+}
+
+// ─── 3. Private Relays (local only) ──────────────────
+
+function LocalPrivateRelaysSubSection() {
+  const { config, updateConfig } = useAppContext()
+  const [newRelayUrl, setNewRelayUrl] = useState('')
+  const [addError, setAddError] = useState<string | null>(null)
+  const privateRelays = config.privateRelays ?? []
+
+  const handleAddRelay = () => {
+    const normalized = normalizePrivateRelayUrl(newRelayUrl)
+    if (!normalized) {
+      setAddError('Use wss:// or a local loopback ws://127.0.0.1 / ws://localhost URL.')
+      return
+    }
+    if (privateRelays.includes(normalized)) {
+      setAddError('This private relay is already in the list.')
+      return
+    }
+    updateConfig(currentConfig => ({
+      ...currentConfig,
+      privateRelays: [...(currentConfig.privateRelays ?? []), normalized],
+    }))
+    setNewRelayUrl('')
+    setAddError(null)
+  }
+
+  const handleRemoveRelay = (urlToRemove: string) => {
+    updateConfig(currentConfig => ({
+      ...currentConfig,
+      privateRelays: (currentConfig.privateRelays ?? []).filter(url => url !== urlToRemove),
+    }))
+  }
+
+  return (
+    <>
+      <div className="rounded-md border border-blue-500/40 bg-blue-500/10 p-3">
+        <div className="flex gap-2">
+          <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <p className="text-sm text-muted-foreground">
+            Never published in your public NIP-65 list. Stores private encrypted lists (e.g. private
+            mute list) and personal backups. Supports wss:// or local ws://127.0.0.1 relays.
+          </p>
+        </div>
+      </div>
+
+      {privateRelays.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No private relays configured.</p>
+      ) : (
+        <ScrollArea className="w-full rounded-md border p-3">
+          <ul className="space-y-1.5">
+            {privateRelays.map(relay => (
+              <li key={relay} className="flex items-center justify-between gap-2 text-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <RelayStatusDot url={relay} />
+                  <span className="truncate">{relay}</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  onClick={() => handleRemoveRelay(relay)}
+                  aria-label={`Remove ${relay}`}
+                >
+                  <XIcon className="h-4 w-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
+      )}
+
+      <div className="space-y-1.5">
+        <Label htmlFor="add-local-private-relay-url">Private Relay URL</Label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            id="add-local-private-relay-url"
+            placeholder="ws://127.0.0.1:4869 or wss://private.example"
+            value={newRelayUrl}
+            onChange={e => {
+              setNewRelayUrl(e.target.value)
+              setAddError(null)
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') handleAddRelay()
+            }}
+            className="flex-1"
+          />
+          <Button
+            size="sm"
+            className="min-h-11 sm:min-h-9"
+            disabled={!newRelayUrl.trim()}
+            onClick={handleAddRelay}
+          >
+            Add
+          </Button>
+        </div>
+        {addError && (
+          <p role="alert" className="text-sm text-destructive">
+            {addError}
+          </p>
+        )}
+      </div>
     </>
   )
 }
@@ -651,8 +952,11 @@ export function ServiceEndpointsSubSection() {
 
 export function NetworkSettingsSection() {
   const { t } = useTranslation()
+  const { config } = useAppContext()
+  const { ownNip65Relays } = useUserRelaysContext()
   const location = useLocation()
   const activeSection = location.hash.replace('#', '')
+  const privateRelayCount = config.privateRelays?.length ?? 0
 
   return (
     <div className="space-y-4">
@@ -665,11 +969,29 @@ export function NetworkSettingsSection() {
 
       <CollapsibleSection
         id="relays"
-        title={t('settings.relays.title')}
-        description={t('settings.relays.description')}
+        title={`Video Feed Relays (${config.relays.length})`}
+        description="Custom relays used to load your video feeds. Separate from your personal NIP-65 Inbox/Outbox list."
         defaultOpen={!activeSection || activeSection === 'relays'}
       >
         <RelaysSubSection />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        id="nip65-relays"
+        title={`Inbox & Outbox Relays (NIP-65) (${ownNip65Relays.length})`}
+        description="Outbox: where you publish videos, comments & updates. Inbox: where others send replies, mentions & zaps to you."
+        defaultOpen={activeSection === 'nip65-relays'}
+      >
+        <Nip65RelaysSubSection />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        id="private-relays"
+        title={`Private Relays (${privateRelayCount})`}
+        description="Never published in your public NIP-65 list. Stores private encrypted lists and personal backups."
+        defaultOpen={activeSection === 'private-relays'}
+      >
+        <LocalPrivateRelaysSubSection />
       </CollapsibleSection>
 
       <CollapsibleSection
@@ -684,10 +1006,10 @@ export function NetworkSettingsSection() {
       </CollapsibleSection>
 
       <CollapsibleSection
-        id="private-relays"
-        title="Private relays"
-        description="Encrypted relay routing for private nostube content."
-        defaultOpen={activeSection === 'private-relays'}
+        id="private-playlist-relays"
+        title="Private playlist relays (NIP-44 kind 10013)"
+        description="Encrypted relay list for private playlists and upload drafts."
+        defaultOpen={activeSection === 'private-playlist-relays'}
       >
         <PrivateRelaysSubSection />
       </CollapsibleSection>

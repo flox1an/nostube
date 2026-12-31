@@ -37,6 +37,7 @@ const SCHEMES = new Set([
   'lightning',
   'litecoin',
   'monero',
+  'nano',
   'zcash',
 ])
 // Addresses of these networks are plain tokens; anything else (`?`, `:`, `/`) gets no link.
@@ -45,6 +46,7 @@ const PLAIN = /^[A-Za-z0-9@._+-]+$/
 // Spellings seen in published kind-10133 events for the types above.
 const ALIASES: Record<string, string> = {
   xmr: 'monero',
+  xno: 'nano',
   ln: 'lightning',
   zec: 'zcash',
   bch: 'bitcoincash',

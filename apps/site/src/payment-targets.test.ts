@@ -9,7 +9,9 @@ describe('paymentTargets', () => {
         ['payto', 'silent payments', 'sp1qqexample'],
         ['payto', 'XMR', '4AdUndXHHZ6cfufTMvppY6JwXNouMBzSkbLYfpAV5Usx'],
         ['payto', 'monero', '4AdUndXHHZ6cfufTMvppY6JwXNouMBzSkbLYfpAV5Usx'],
-        ['payto', 'nano', 'nano_1dctqbmq'],
+        ['payto', 'nano', 'nano_1dctqbmqxfppo9pswbm6kg9d4s4mbraqn8i4m7ob9gnzz91aurmuho48jx3c'],
+        ['payto', 'XNO', 'nano_1dctqbmqxfppo9pswbm6kg9d4s4mbraqn8i4m7ob9gnzz91aurmuho48jx3c'],
+        ['payto', 'tron', 'TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL'],
         ['payto', 'bitcoin', 'bc1q?amount=21'],
         ['p', 'ignored'],
         ['payto', 'bitcoin', '  '],
@@ -28,8 +30,14 @@ describe('paymentTargets', () => {
         address: '4AdUndXHHZ6cfufTMvppY6JwXNouMBzSkbLYfpAV5Usx',
         uri: 'monero:4AdUndXHHZ6cfufTMvppY6JwXNouMBzSkbLYfpAV5Usx',
       },
+      {
+        type: 'nano',
+        address: 'nano_1dctqbmqxfppo9pswbm6kg9d4s4mbraqn8i4m7ob9gnzz91aurmuho48jx3c',
+        uri: 'nano:nano_1dctqbmqxfppo9pswbm6kg9d4s4mbraqn8i4m7ob9gnzz91aurmuho48jx3c',
+      },
+      // `XNO` is the same target as `nano` above, so it is not listed twice.
       // No URI scheme: copy only.
-      { type: 'nano', address: 'nano_1dctqbmq', uri: undefined },
+      { type: 'tron', address: 'TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL', uri: undefined },
       // Not a plain address: shown, but never turned into a link with extra parameters.
       { type: 'bitcoin', address: 'bc1q?amount=21', uri: undefined },
     ])
